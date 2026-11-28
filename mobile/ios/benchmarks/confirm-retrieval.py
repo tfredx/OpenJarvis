@@ -36,7 +36,7 @@ def qualified_candidates(group, stop_words):
                    for modifier, head in qualifiers)}
 
 
-def score(groups, pointwise, verified):
+def score(groups, pointwise, verified, errors=None):
     ids = {r["id"] for g in groups for r in g["candidates"]}
     judgments, approvals, _ = scorer["pointwise_policy"](pointwise, ids)
     if None in judgments.values():
@@ -47,15 +47,23 @@ def score(groups, pointwise, verified):
         raise ValueError("Incomplete grounding evidence")
     source = (root / "Sources/JarvisCore/MemoryRetrieval.swift").read_text()
     words = set(re.findall(r'"([a-z]+)"', source.split("private static let stopWords", 1)[1].split("]", 1)[0]))
+    words.update({"did", "was", "were", "had", "has", "been", "being"})
     eligible = {ident for group in groups for ident in qualified_candidates(group, words)}
+    def match_form(term):
+        # Compare simple English regular plurals on both sides of a tie.
+        if len(term) > 3 and term.endswith("s") and not term.endswith(("ss", "us", "is")):
+            return term[:-1]
+        return term
+
     overlaps = {}
     qualified_by_time = set()
     for group in groups:
         terms = scorer["query_terms"](group["query"], words)
+        terms = {match_form(term) for term in terms}
         if re.search(r"\b(?:after|before|until|since|during)\b", group["query"], re.IGNORECASE):
             qualified_by_time.update(note["id"] for note in group["candidates"])
         for note in group["candidates"]:
-            overlaps[note["id"]] = terms.intersection(re.findall(r"[a-z0-9]+", note["text"].lower()))
+            overlaps[note["id"]] = terms.intersection(match_form(t) for t in re.findall(r"[a-z0-9]+", note["text"].lower()))
 
     def policy(rows):
         accepted = {i for i in approvals(rows) if grounded[i]}
@@ -65,6 +73,15 @@ def score(groups, pointwise, verified):
         # of every competitor and contributes an additional matched term.
         return {i for i in accepted if i in eligible
                 and all(overlaps[i] > overlaps[j] for j in accepted if j != i)}
+    if errors is not None:
+        for group in groups:
+            rows = group["candidates"]
+            chosen = policy(rows)
+            gold = {row["id"] for row in rows if row["relevant"]}
+            if chosen != gold:
+                errors.append(dict(query=group["id"], selected=sorted(chosen),
+                                   expected=sorted(gold), pointwise=approvals(rows),
+                                   verified=[i for i in approvals(rows) if grounded[i]]))
     return scorer["metrics"](groups, policy)
 
 
@@ -72,6 +89,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--saved-singletons", type=Path)
     parser.add_argument("--saved-confirmation", type=Path)
+    parser.add_argument("--saved-replication", type=Path)
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as tmp:
         binary = Path(tmp) / "judge"
@@ -79,7 +97,7 @@ def main():
                         here / "MeasureAnswerability.swift", "-o", binary], check=True)
         directory = Path(tempfile.mkdtemp(prefix="confirmation-", dir=root / "audit"))
         print("Evidence directory", directory, flush=True)
-        for dataset in ["semantic-retrieval", "retrieval-confirmation", "retrieval-replication"]:
+        for dataset in ["semantic-retrieval", "retrieval-confirmation", "retrieval-replication", "retrieval-transfer"]:
             original = dataset == "semantic-retrieval"
             corpus = here / (dataset + ".json")
             groups = json.loads(corpus.read_text())
@@ -90,6 +108,9 @@ def main():
             if dataset == "retrieval-confirmation" and args.saved_confirmation:
                 point = args.saved_confirmation / "fresh-pointwise.json"
                 verified = args.saved_confirmation / (dataset + "-verified.json")
+            elif dataset == "retrieval-replication" and args.saved_replication:
+                point = args.saved_replication / (dataset + "-pointwise.json")
+                verified = args.saved_replication / (dataset + "-verified.json")
             else:
                 if not original:
                     subprocess.run([binary, corpus, point, "--pointwise"], check=True)
@@ -105,11 +126,13 @@ def main():
             for name in (["calibration", "previous-holdout"] if original else [dataset]):
                 subset = groups if not original else [g for g in groups if g["split"] == name.removeprefix("previous-")]
                 ids = {c["id"] for g in subset for c in g["candidates"]}
+                errors = []
                 result = score(subset, [r for r in decisions if r["id"] in ids],
-                               [r for r in evidence if r["id"] in ids])
+                               [r for r in evidence if r["id"] in ids], errors)
                 print(name, json.dumps(result), flush=True)
                 if ((result["precision"] or 0) < .90 or result["recall"] < .65
                         or result["fpr"] > .05 or result["no_answer_injected"]):
+                    print("Synthetic failure details", json.dumps(errors), flush=True)
                     raise SystemExit("Rejected on " + name)
         print("Benchmark acceptance passed")
 
