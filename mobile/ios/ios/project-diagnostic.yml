@@ -1,0 +1,10 @@
+include:
+  - project-native.yml
+name: OpenJarvisDiagnostic
+targets:
+  OpenJarvisMobile:
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: org.openjarvis.mobileprototype.diagnostic
+        INFOPLIST_KEY_CFBundleDisplayName: "Jarvis Diagnostics"
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) REQUIRE_RUST_BRIDGE OPENJARVIS_DIAGNOSTIC_BUILD"
