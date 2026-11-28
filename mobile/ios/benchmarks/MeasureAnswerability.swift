@@ -48,6 +48,28 @@ private struct SingleNoteRow: Encodable {
     let answers: Bool?
 }
 
+private func reportFailure(_ error: Error, stage: String) {
+    let category: String
+    if error is CancellationError {
+        category = "cancelled"
+    } else if let generation = error as? LanguageModelSession.GenerationError {
+        switch generation {
+        case .exceededContextWindowSize: category = "context-window"
+        case .decodingFailure: category = "structured-generation"
+        case .rateLimited: category = "rate-limited"
+        case .assetsUnavailable: category = "model-unavailable"
+        case .unsupportedLanguageOrLocale: category = "unsupported-capability"
+        case .guardrailViolation: category = "guardrail"
+        default: category = "unknown"
+        }
+    } else if error is EncodingError {
+        category = "malformed-input"
+    } else {
+        category = "unknown"
+    }
+    FileHandle.standardError.write(Data("inference-failure \(stage) \(category)\n".utf8))
+}
+
 private func measureIndependently(_ groups: [Group]) async -> [SingleNoteRow] {
     var rows: [SingleNoteRow] = []
     for (index, group) in groups.enumerated() {
@@ -69,6 +91,7 @@ private func measureIndependently(_ groups: [Group]) async -> [SingleNoteRow] {
                 ).content.answers
                 rows.append(SingleNoteRow(id: candidate.id, answers: verdict))
             } catch {
+                reportFailure(error, stage: "pointwise")
                 rows.append(SingleNoteRow(id: candidate.id, answers: nil))
             }
         }
@@ -96,7 +119,7 @@ private struct EvidenceInput: Encodable {
     let quote: String
 }
 
-private func measureGrounded(_ groups: [Group], saved: [SavedVerdict], mode: String) async throws -> [SingleNoteRow] {
+private func measureGrounded(_ groups: [Group], saved: [SavedVerdict], mode: String, quoteFile: URL? = nil) async throws -> [SingleNoteRow] {
     let ids = Set(groups.flatMap { $0.candidates.map(\.id) })
     var decisions: [String: Bool] = [:]
     for row in saved {
@@ -114,6 +137,7 @@ private func measureGrounded(_ groups: [Group], saved: [SavedVerdict], mode: Str
         if mode == "--grounded" && approved.count == 1 { continue }
         if mode == "--verify-singles" && approved.count != 1 { continue }
         for candidate in approved {
+            var stage = "extraction"
             do {
                 let input = SingleNoteInput(question: group.query, note: candidate.text)
                 let json = String(decoding: try JSONEncoder().encode(input), as: UTF8.self)
@@ -124,15 +148,26 @@ private func measureGrounded(_ groups: [Group], saved: [SavedVerdict], mode: Str
                 If the note is merely related, misses the requested fact, or refers to a
                 different entity or situation, return an empty quotation.
                 """)
-                let quote = try await extractor.respond(
-                    to: json, generating: EvidenceQuote.self,
-                    options: GenerationOptions(sampling: .greedy)
-                ).content.quote.trimmingCharacters(in: .whitespacesAndNewlines)
+                let quote: String
+                if let quoteFile, FileManager.default.fileExists(atPath: quoteFile.path) {
+                    stage = "persistence"
+                    quote = try String(contentsOf: quoteFile, encoding: .utf8)
+                } else {
+                    quote = try await extractor.respond(
+                        to: json, generating: EvidenceQuote.self,
+                        options: GenerationOptions(sampling: .greedy)
+                    ).content.quote.trimmingCharacters(in: .whitespacesAndNewlines)
+                    if let quoteFile {
+                        stage = "persistence"
+                        try Data(quote.utf8).write(to: quoteFile, options: .atomic)
+                    }
+                }
                 guard !quote.isEmpty, candidate.text.range(of: quote, options: .literal) != nil else {
                     rows.append(SingleNoteRow(id: candidate.id, answers: false))
                     continue
                 }
 
+                stage = "verification"
                 let evidence = EvidenceInput(question: group.query, note: candidate.text, quote: quote)
                 let verification = String(decoding: try JSONEncoder().encode(evidence), as: UTF8.self)
                 let verifier = LanguageModelSession(instructions: """
@@ -147,6 +182,11 @@ private func measureGrounded(_ groups: [Group], saved: [SavedVerdict], mode: Str
                 ).content.answers
                 rows.append(SingleNoteRow(id: candidate.id, answers: verdict))
             } catch {
+                if stage == "persistence" {
+                    FileHandle.standardError.write(Data("inference-failure persistence persistence\n".utf8))
+                } else {
+                    reportFailure(error, stage: stage)
+                }
                 rows.append(SingleNoteRow(id: candidate.id, answers: nil))
             }
         }
@@ -157,10 +197,20 @@ private func measureGrounded(_ groups: [Group], saved: [SavedVerdict], mode: Str
 
 @main
 struct MeasureAnswerability {
-    static func main() async throws {
+    static func main() async {
+        do {
+            try await run()
+        } catch {
+            FileHandle.standardError.write(Data("benchmark failed. Check arguments, evidence completeness, and output permissions.\n".utf8))
+            exit(1)
+        }
+    }
+
+    private static func run() async throws {
+        guard CommandLine.arguments.count >= 3 else { throw CocoaError(.fileReadCorruptFile) }
         let model = SystemLanguageModel.default
         guard model.isAvailable else {
-            FileHandle.standardError.write(Data("On-device Foundation Models unavailable: \(model.availability)\n".utf8))
+            FileHandle.standardError.write(Data("inference-failure runtime model-unavailable\n".utf8))
             throw CocoaError(.featureUnsupported)
         }
         let groups = try JSONDecoder().decode(
@@ -168,11 +218,15 @@ struct MeasureAnswerability {
         )
         let mode = CommandLine.arguments.dropFirst(3).first
         if let mode, ["--grounded", "--verify-all", "--verify-singles"].contains(mode) {
-            guard CommandLine.arguments.count == 5 else { throw CocoaError(.fileReadCorruptFile) }
+            guard (5...6).contains(CommandLine.arguments.count) else { throw CocoaError(.fileReadCorruptFile) }
             let saved = try JSONDecoder().decode(
                 [SavedVerdict].self, from: Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[4]))
             )
-            let rows = try await measureGrounded(groups, saved: saved, mode: mode)
+            let quoteFile = CommandLine.arguments.dropFirst(5).first.map { URL(fileURLWithPath: $0) }
+            if quoteFile != nil && (mode != "--verify-all" || groups.count != 1 || groups[0].candidates.count != 1) {
+                throw CocoaError(.fileReadCorruptFile)
+            }
+            let rows = try await measureGrounded(groups, saved: saved, mode: mode, quoteFile: quoteFile)
             let encoder = JSONEncoder()
             encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
             try encoder.encode(rows).write(to: URL(fileURLWithPath: CommandLine.arguments[2]), options: .atomic)
