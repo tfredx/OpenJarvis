@@ -5,7 +5,6 @@ public enum ResearchFailure: String, Error, Codable, Sendable {
 }
 
 #if canImport(FoundationModels) && canImport(NaturalLanguage) && canImport(Accelerate)
-import Accelerate
 import FoundationModels
 import NaturalLanguage
 
@@ -84,24 +83,26 @@ private func lexicalTerms(_ text: String) -> Set<String> {
     return terms
 }
 
-private func shortlist(_ data: Data) throws -> Data {
-    let input = try JSONDecoder().decode(ShortlistInput.self, from: data)
-    let embedding = NLEmbedding.sentenceEmbedding(for: .english)
-    let query = embedding?.vector(for: input.question)
-    let terms = lexicalTerms(input.question)
-    let ranked = input.notes.enumerated().map { index, note in
-        let coverage = Double(lexicalTerms(note).intersection(terms).count) / Double(max(1, terms.count))
-        var similarity = 0.0
-        if let query, let vector = embedding?.vector(for: note), !query.isEmpty, query.count == vector.count {
-            let norm = (vDSP.dot(query, query) * vDSP.dot(vector, vector)).squareRoot()
-            if norm > 0 { similarity = vDSP.dot(query, vector) / norm }
-        }
-        return (index: index, score: coverage + similarity)
-    }.sorted { a, b in
-        a.score == b.score ? a.index < b.index : a.score > b.score
+private actor NativeShortlist {
+    static let shared = NativeShortlist()
+
+    func evaluate(_ data: Data) throws -> Data {
+        try Task.checkCancellation()
+        let input = try JSONDecoder().decode(ShortlistInput.self, from: data)
+        let embedding: NLEmbedding? = NLEmbedding.sentenceEmbedding(for: .english)
+        let queryVector: [Double]? = embedding?.vector(for: input.question)
+        let queryTerms: Set<String> = lexicalTerms(input.question)
+        let indices: [Int] = ResearchShortlist.topIndices(
+            queryTerms: queryTerms,
+            queryVector: queryVector,
+            notes: input.notes,
+            termsForNote: lexicalTerms,
+            vectorForNote: { note in embedding?.vector(for: note) }
+        )
+        try Task.checkCancellation()
+        let result = Shortlist(indices: indices, embeddingRevision: embedding?.revision)
+        return try JSONEncoder().encode(result)
     }
-    return try JSONEncoder().encode(Shortlist(indices: ranked.prefix(2).map(\.index),
-                                              embeddingRevision: embedding?.revision))
 }
 
 @available(iOS 26.0, macOS 26.0, *)
@@ -110,7 +111,7 @@ public enum AppleResearch {
 
     public static func evaluate(mode: String, input data: Data) async throws -> Data {
         try Task.checkCancellation()
-        if mode == "shortlist" { return try shortlist(data) }
+        if mode == "shortlist" { return try await NativeShortlist.shared.evaluate(data) }
         guard isAvailable else { throw ResearchFailure.modelUnavailable }
         do {
             let output = try await generate(mode: mode, data: data)
@@ -152,13 +153,17 @@ public enum AppleResearch {
         let output: Data
         switch mode {
         case "query", "memory":
-            output = try await encoder.encode(session.respond(to: input, generating: SemanticFields.self, options: options).content)
+            let response = try await session.respond(to: input, generating: SemanticFields.self, options: options)
+            output = try encoder.encode(response.content)
         case "pair":
-            output = try await encoder.encode(session.respond(to: input, generating: PairAssessment.self, options: options).content)
+            let response = try await session.respond(to: input, generating: PairAssessment.self, options: options)
+            output = try encoder.encode(response.content)
         case "extract":
-            output = try await encoder.encode(session.respond(to: input, generating: ExtractedAnswer.self, options: options).content)
+            let response = try await session.respond(to: input, generating: ExtractedAnswer.self, options: options)
+            output = try encoder.encode(response.content)
         default:
-            output = try await encoder.encode(session.respond(to: input, generating: Comparison.self, options: options).content)
+            let response = try await session.respond(to: input, generating: Comparison.self, options: options)
+            output = try encoder.encode(response.content)
         }
         return output
     }

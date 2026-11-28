@@ -4,6 +4,7 @@ import JarvisCore
 import SwiftUI
 import UIKit
 
+@MainActor
 struct DeviceResearchView: View {
     private struct Checkpoint: Codable {
         let corpus: String

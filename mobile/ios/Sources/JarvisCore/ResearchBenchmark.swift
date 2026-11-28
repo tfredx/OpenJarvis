@@ -117,11 +117,16 @@ public enum ResearchBenchmark {
             switch experiment {
             case .productionControl:
                 let converted = notes.map { Note($0.text) }
-                let ids = Dictionary(uniqueKeysWithValues: zip(converted.map(\.id), notes.map(\.id)))
+                var ids: [UUID: String] = [:]
+                for (note, candidate) in zip(converted, notes) {
+                    ids[note.id] = candidate.id
+                }
                 let matcher = OnDeviceMemorySemanticMatcher()
-                return Set(MemoryRetrieval.rank(query: group.query, notes: converted) {
-                    matcher.distance(query: $0, note: $1)
-                }.prefix(3).compactMap { ids[$0.id] })
+                let ranked: [Note] = MemoryRetrieval.rank(query: group.query, notes: converted) { query, note in
+                    matcher.distance(query: query, note: note)
+                }
+                let selectedIDs: [String] = ranked.prefix(3).compactMap { note in ids[note.id] }
+                return Set(selectedIDs)
             case .query:
                 _ = try await decompose("query", group.query)
                 return []
@@ -138,7 +143,8 @@ public enum ResearchBenchmark {
                 let forward = try await choose(notes)
                 let reverse = try await choose(Array(notes.reversed()))
                 agreement = forward == reverse
-                return forward == reverse ? Set([forward].compactMap { $0 }) : []
+                if let forward, forward == reverse { return [forward] }
+                return []
             default:
                 break
             }
@@ -146,7 +152,7 @@ public enum ResearchBenchmark {
             if experiment == .nativePrefilter || experiment == .indexedPair {
                 let ranking = try await ask("shortlist", ["question": group.query, "notes": notes.map(\.text)])
                 guard let indices = ranking["indices"] as? [Int], indices.count == min(2, notes.count),
-                      Set(indices).count == indices.count, indices.allSatisfy(notes.indices.contains) else {
+                      Set(indices).count == indices.count, indices.allSatisfy({ notes.indices.contains($0) }) else {
                     throw ResearchFailure.structuredGeneration
                 }
                 notes = indices.map { notes[$0] }
@@ -162,7 +168,10 @@ public enum ResearchBenchmark {
             var approved: Set<String> = []
             for note in notes {
                 payload["note"] = note.text
-                if structured { payload["memoryFields"] = try await decompose("memory", note.text).0 }
+                if structured {
+                    let (values, _) = try await decompose("memory", note.text)
+                    payload["memoryFields"] = values
+                }
                 let result = try await ask(extract ? "extract" : "pair", payload)
                 if extract {
                     if result["answerable"] as? Bool == true,
@@ -182,7 +191,8 @@ public enum ResearchBenchmark {
         catch { failure = error as? ResearchFailure ?? .unknown }
         try Task.checkCancellation()
 
-        let gold = Set(group.candidates.filter(\.relevant).map(\.id))
+        let relevantIDs: [String] = group.candidates.filter { $0.relevant }.map { $0.id }
+        let gold = Set(relevantIDs)
         let negativeCount = group.candidates.count - gold.count
         let auditOnly = experiment == .query || experiment == .memory
         let scored = failure == nil && !auditOnly
