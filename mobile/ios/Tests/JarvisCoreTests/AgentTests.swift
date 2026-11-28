@@ -103,7 +103,8 @@ private struct FixedMemoryDistance: MemorySemanticMatcher {
         let prompts = await engine.recordedPrompts()
         XCTAssertFalse(prompts[0].contains("Old conversation memory marker"))
         XCTAssertFalse(prompts[1].contains("Old conversation memory marker"))
-        XCTAssertTrue(prompts[1].contains("\"role\":\"tool\""))
+        XCTAssertTrue(prompts[1].contains("\"tool\":\"current_time\""))
+        XCTAssertFalse(prompts[1].contains("\"role\":\"tool\""))
     }
     func testOlderSnapshotDecodesWithoutPerTaskPolicies() throws {
         let old = Data(#"{"messages":[],"notes":[],"status":"idle","pending":null,"steps":0}"#.utf8)

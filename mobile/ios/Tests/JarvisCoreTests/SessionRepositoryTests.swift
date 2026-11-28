@@ -37,7 +37,7 @@ import XCTest
         let dir = root(); defer { try? FileManager.default.removeItem(at: dir) }
         let store = try SessionRepository(root: dir); let first = store.activeID
         let a = try Agent(engine: Scripted([.init("save_memory", "blue"), .init("reply", "done")]), file: store.activeSnapshotURL())
-        _ = try await a.start("synthetic A"); _ = try await a.approve(true)
+        _ = try await a.start("Remember synthetic A"); _ = try await a.approve(true)
         let second = try store.create(title: "Synthetic B")
         let b = try Agent(engine: Scripted([.init("reply", "different")]), file: store.activeSnapshotURL())
         let result = try await b.start("synthetic B")

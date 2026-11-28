@@ -11,10 +11,10 @@ failed = f"""Test Case '{case}' started.
 {error}
 Test Case '{case}' failed (0.014 seconds).
 Test Suite 'All tests' failed at 2026-11-28 15:42:46.123.
-	 Executed 97 tests, with 1 failure (0 unexpected) in 0.40 seconds
+	 Executed 102 tests, with 1 failure (0 unexpected) in 0.40 seconds
 """
 passed = """Test Suite 'All tests' passed at 2026-11-28 15:42:46.123.
-	 Executed 97 tests, with 0 failures (0 unexpected) in 0.40 seconds
+	 Executed 102 tests, with 0 failures (0 unexpected) in 0.40 seconds
 """
 
 
@@ -33,7 +33,7 @@ class DiagnosticGateTests(unittest.TestCase):
             failed + "\nCompiler.swift:11: error: failed to link\n",
             failed + f"\nTest Case '{case}' failed (0.1 seconds).\n",
             failed + "\n✘ Test unrelated failed.\n",
-            failed.replace("97 tests", "96 tests"),
+            failed.replace("102 tests", "101 tests"),
             failed.replace("0 unexpected", "1 unexpected"),
             failed.replace("1 failure ", "2 failures "),
             failed.replace("0.45", "0.50"),

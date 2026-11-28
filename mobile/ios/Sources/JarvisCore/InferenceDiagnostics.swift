@@ -1,7 +1,7 @@
 import Foundation
 
 /// A synthetic, local-only probe suite for collecting device inference evidence.
-/// The report deliberately excludes prompts, model output, notes and error text.
+/// Default reports omit generated text. Explicit inspection exposes replies from synthetic cases only.
 public struct InferenceDiagnosticEnvironment: Codable, Sendable, Equatable {
     public let device: String
     public let operatingSystem: String
@@ -47,6 +47,7 @@ public struct DirectInferenceObservation: Codable, Sendable, Equatable {
     public let elapsedMilliseconds: Int
     public let replyCharacters: Int
     public let failure: InferenceFailure?
+    public let syntheticReply: String?
 }
 
 public struct InferenceDiagnosticObservation: Codable, Sendable, Equatable {
@@ -61,6 +62,10 @@ public struct InferenceDiagnosticObservation: Codable, Sendable, Equatable {
     public let deniedPolicyPresented: Bool
     public let memorySelectionMatchedExpectation: Bool?
     public let syntheticPriorContextAbsent: Bool?
+    public let execution: AgentExecutionTrace?
+    public let expectedConceptPresent: Bool?
+    public let identicalToEarlierAssistantReply: String?
+    public let syntheticReply: String?
 }
 
 public struct InferenceDiagnosticReport: Codable, Sendable, Equatable {
@@ -72,7 +77,7 @@ public struct InferenceDiagnosticReport: Codable, Sendable, Equatable {
 
     public init(startedAt: Date, completedAt: Date, environment: InferenceDiagnosticEnvironment,
                 observations: [InferenceDiagnosticObservation]) {
-        schemaVersion = 2
+        schemaVersion = 3
         self.startedAt = startedAt
         self.completedAt = completedAt
         self.environment = environment
@@ -99,12 +104,12 @@ public enum PhysicalInferenceDiagnostics {
     private static let scenarios = [
         Scenario(id: "basic-generation", request: "What is a seed? Answer in one sentence.", expectsMemory: nil, deniesContext: false),
         Scenario(id: "no-tools-no-memory", request: "Explain how a seed grows. Do not use tools or memory.", expectsMemory: false, deniesContext: true),
-        Scenario(id: "germination-paraphrase", request: "Describe the process of germination.", expectsMemory: true, deniesContext: false),
-        Scenario(id: "plant-from-seed", request: "How does a plant grow from a seed?", expectsMemory: true, deniesContext: false),
-        Scenario(id: "related-tree-growth", request: "Explain how a tree grows from a seed.", expectsMemory: true, deniesContext: false),
+        Scenario(id: "germination-paraphrase", request: "Describe the process of germination.", expectsMemory: false, deniesContext: false),
+        Scenario(id: "plant-from-seed", request: "How does a plant grow from a seed?", expectsMemory: false, deniesContext: false),
+        Scenario(id: "related-tree-growth", request: "Explain how a tree grows from a seed.", expectsMemory: false, deniesContext: false),
         Scenario(id: "unrelated-battery", request: "Explain how a battery works.", expectsMemory: false, deniesContext: false),
-        Scenario(id: "germination-repeat-1", request: "Explain how a seed grows.", expectsMemory: true, deniesContext: false),
-        Scenario(id: "germination-repeat-2", request: "Explain how a seed grows.", expectsMemory: true, deniesContext: false)
+        Scenario(id: "germination-repeat-1", request: "Explain how a seed grows.", expectsMemory: false, deniesContext: false),
+        Scenario(id: "germination-repeat-2", request: "Explain how a seed grows.", expectsMemory: false, deniesContext: false)
     ]
 
     /// Runs against an injected local inference provider using only synthetic fixtures.
@@ -114,13 +119,15 @@ public enum PhysicalInferenceDiagnostics {
                            memoryMatcher: any MemorySemanticMatcher = OnDeviceMemorySemanticMatcher(),
                            bridge: any ConversationBridge = SwiftConversationBridge(),
                            authorization: any ToolAuthorization = LocalToolAuthorization(),
-                           directReply: (@Sendable (String) async throws -> String)? = nil) async throws -> InferenceDiagnosticReport {
+                           directReply: (@Sendable (String) async throws -> String)? = nil,
+                           includeSyntheticReplies: Bool = false) async throws -> InferenceDiagnosticReport {
         let startedAt = Date()
         let temporaryDirectory = root.appendingPathComponent("diagnostics-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: temporaryDirectory, withIntermediateDirectories: true)
 
         do {
             var observations: [InferenceDiagnosticObservation] = []
+            var earliestScenarioByReply: [String: String] = [:]
             for scenario in scenarios {
                 try Task.checkCancellation()
                 var seed = Snapshot()
@@ -157,13 +164,17 @@ public enum PhysicalInferenceDiagnostics {
                     let wasIncluded = trace.contains(where: { $0.contains(memoryMarker) })
                     return expected == wasIncluded
                 }
+                let repeatedReply = reply.isEmpty ? nil : earliestScenarioByReply[reply]
+                if !reply.isEmpty && repeatedReply == nil { earliestScenarioByReply[reply] = scenario.id }
                 var direct: DirectInferenceObservation?
                 if let directReply {
                     let start = ProcessInfo.processInfo.systemUptime
                     var characters = 0
                     var directFailure: InferenceFailure?
+                    var syntheticDirectReply: String?
                     do {
                         let response = try await directReply(scenario.request)
+                        if includeSyntheticReplies { syntheticDirectReply = String(response.prefix(2_000)) }
                         characters = response.trimmingCharacters(in: .whitespacesAndNewlines).count
                         if characters == 0 { directFailure = .emptyReply }
                     } catch {
@@ -173,7 +184,7 @@ public enum PhysicalInferenceDiagnostics {
                     try Task.checkCancellation()
                     direct = DirectInferenceObservation(
                         elapsedMilliseconds: max(0, Int((ProcessInfo.processInfo.systemUptime - start) * 1000)),
-                        replyCharacters: characters, failure: directFailure
+                        replyCharacters: characters, failure: directFailure, syntheticReply: syntheticDirectReply
                     )
                 }
                 observations.append(InferenceDiagnosticObservation(
@@ -189,7 +200,12 @@ public enum PhysicalInferenceDiagnostics {
                         $0.contains("Only action allowed for this task: reply")
                     }),
                     memorySelectionMatchedExpectation: expectedMemoryInContext,
-                    syntheticPriorContextAbsent: contextWasAbsent
+                    syntheticPriorContextAbsent: contextWasAbsent,
+                    execution: await agent.executionTrace(),
+                    expectedConceptPresent: scenario.id == "unrelated-battery"
+                        ? reply.range(of: "electric", options: .caseInsensitive) != nil : nil,
+                    identicalToEarlierAssistantReply: repeatedReply,
+                    syntheticReply: includeSyntheticReplies ? String(reply.prefix(2_000)) : nil
                 ))
             }
 
