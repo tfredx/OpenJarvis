@@ -132,6 +132,15 @@ struct AppleEngine: Intelligence {
         }
     }
 
+    #if DEBUG
+    func runResearch(_ work: @MainActor () async -> Void) async {
+        guard canChangeSessions else { return }
+        diagnosticsRunning = true
+        defer { diagnosticsRunning = false }
+        await work()
+    }
+    #endif
+
     private func change(_ work: (SessionCoordinator) throws -> Void) {
         guard canChangeSessions, let coordinator else { return }
         error = ""
@@ -194,7 +203,11 @@ struct RootView: View {
             SessionListView(model: model).tabItem { Label("Sessions", systemImage: "rectangle.stack") }
             TaskActivityView(model: model).tabItem { Label("Activity", systemImage: "waveform.path") }
             NavigationStack { List { if model.snapshot.notes.isEmpty { Text("Approved memories in this conversation appear here.").foregroundStyle(.secondary) }; ForEach(model.snapshot.notes) { note in HStack { Text(note.text); Spacer(); Button(role: .destructive) { model.delete(note.id) } label: { Image(systemName: "trash") }.disabled(model.busy || model.snapshot.status == .running || model.snapshot.status == .approval) } } }.navigationTitle("Memory · " + model.activeTitle) }.tabItem { Label("Memory", systemImage: "brain") }
-            NavigationStack { List { Section("Intelligence") { LabeledContent("Provider", value: "Apple on-device"); LabeledContent("Cloud fallback", value: "Off") }; Section("Build") { LabeledContent("Version", value: "0.3.2"); LabeledContent("Conversation bridge", value: conversationBridgeLabel); Text("Experimental mobile prototype. Agent orchestration remains Swift.") }; Section("Device diagnostics") { Text("Runs synthetic prompts with synthetic memory in an isolated temporary session. The shareable report contains timing, state and context-selection checks, not prompts, answers or personal conversation data.").font(.footnote).foregroundStyle(.secondary); Button(model.diagnosticsRunning ? "Running diagnostics…" : "Run local inference diagnostics") { Task { await model.runDiagnostics() } }.disabled(model.diagnosticsRunning || !model.canChangeSessions); if !model.diagnosticReport.isEmpty { ShareLink(item: model.diagnosticReport) { Label("Share diagnostics report", systemImage: "square.and.arrow.up") }; Text("This records a device run only when you start it. No on-device results are assumed.").font(.caption).foregroundStyle(.secondary) } }; Section("Privacy") { Text("Each conversation has its own history, approved memories and task state. Data is stored locally and excluded from backup. Deleting a memory does not erase earlier conversation messages."); Button("Erase all local conversations and memory", role: .destructive) { confirmErase = true }.disabled(!model.canChangeSessions) } }.navigationTitle("Settings") }.tabItem { Label("Settings", systemImage: "gearshape") }
+            NavigationStack { List { Section("Intelligence") { LabeledContent("Provider", value: "Apple on-device"); LabeledContent("Cloud fallback", value: "Off") }; Section("Build") { LabeledContent("Version", value: "0.3.2"); LabeledContent("Conversation bridge", value: conversationBridgeLabel); Text("Experimental mobile prototype. Agent orchestration remains Swift.") }; Section("Device diagnostics") {
+                #if DEBUG
+                NavigationLink("On-device retrieval research") { DeviceResearchView(app: model) }
+                #endif
+                Text("Runs synthetic prompts with synthetic memory in an isolated temporary session. The shareable report contains timing, state and context-selection checks, not prompts, answers or personal conversation data.").font(.footnote).foregroundStyle(.secondary); Button(model.diagnosticsRunning ? "Running diagnostics…" : "Run local inference diagnostics") { Task { await model.runDiagnostics() } }.disabled(model.diagnosticsRunning || !model.canChangeSessions); if !model.diagnosticReport.isEmpty { ShareLink(item: model.diagnosticReport) { Label("Share diagnostics report", systemImage: "square.and.arrow.up") }; Text("This records a device run only when you start it. No on-device results are assumed.").font(.caption).foregroundStyle(.secondary) } }; Section("Privacy") { Text("Each conversation has its own history, approved memories and task state. Data is stored locally and excluded from backup. Deleting a memory does not erase earlier conversation messages."); Button("Erase all local conversations and memory", role: .destructive) { confirmErase = true }.disabled(!model.canChangeSessions) } }.navigationTitle("Settings") }.tabItem { Label("Settings", systemImage: "gearshape") }
         }.tint(.cyan).safeAreaInset(edge: .top) {
             if !model.error.isEmpty { Text(model.error).font(.footnote).foregroundStyle(.red).padding(8).frame(maxWidth: .infinity).background(.regularMaterial) }
         }.confirmationDialog("Erase all local data?", isPresented: $confirmErase, titleVisibility: .visible) { Button("Erase all", role: .destructive) { model.eraseAll() }; Button("Cancel", role: .cancel) {} }

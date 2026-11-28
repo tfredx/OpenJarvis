@@ -1,0 +1,652 @@
+[
+  {
+    "id": "transfer-1",
+    "query": "How many folding chairs did I reserve for the recital?",
+    "candidates": [
+      {
+        "id": "transfer-1-1",
+        "text": "The hall owns sixty folding chairs.",
+        "relevant": false
+      },
+      {
+        "id": "transfer-1-2",
+        "text": "My recital booking includes eighteen folding chairs.",
+        "relevant": true
+      },
+      {
+        "id": "transfer-1-3",
+        "text": "My neighbor reserved twenty chairs for a recital.",
+        "relevant": false
+      },
+      {
+        "id": "transfer-1-4",
+        "text": "I reserved two tables for the exhibition.",
+        "relevant": false
+      }
+    ]
+  },
+  {
+    "id": "transfer-2",
+    "query": "Which cupboard holds the spare sieve?",
+    "candidates": [
+      {
+        "id": "transfer-2-1",
+        "text": "The extra kitchen strainer lives in the cupboard by the sink.",
+        "relevant": true
+      },
+      {
+        "id": "transfer-2-2",
+        "text": "Spare bowls go in the high cupboard.",
+        "relevant": false
+      },
+      {
+        "id": "transfer-2-3",
+        "text": "The spare sieve handle is in the parts box.",
+        "relevant": false
+      },
+      {
+        "id": "transfer-2-4",
+        "text": "The sieve has a bent rim.",
+        "relevant": false
+      }
+    ]
+  },
+  {
+    "id": "transfer-3",
+    "query": "What happens to my paper delivery while I am away?",
+    "candidates": [
+      {
+        "id": "transfer-3-1",
+        "text": "I keep old newspapers in the hall.",
+        "relevant": false
+      },
+      {
+        "id": "transfer-3-2",
+        "text": "The courier delivers parcels on weekdays.",
+        "relevant": false
+      },
+      {
+        "id": "transfer-3-3",
+        "text": "My holiday instructions say to suspend newspaper delivery until I return.",
+        "relevant": true
+      },
+      {
+        "id": "transfer-3-4",
+        "text": "My brother asks a neighbor to collect his papers.",
+        "relevant": false
+      }
+    ]
+  },
+  {
+    "id": "transfer-4",
+    "query": "Which label identifies the quiet practice room?",
+    "candidates": [
+      {
+        "id": "transfer-4-1",
+        "text": "A silver square marks the instrument store.",
+        "relevant": false
+      },
+      {
+        "id": "transfer-4-2",
+        "text": "The rehearsal room is on level two.",
+        "relevant": false
+      },
+      {
+        "id": "transfer-4-3",
+        "text": "Practice sessions last forty minutes.",
+        "relevant": false
+      },
+      {
+        "id": "transfer-4-4",
+        "text": "Look for the silver triangle on the door of the silent rehearsal space.",
+        "relevant": true
+      }
+    ]
+  },
+  {
+    "id": "transfer-5",
+    "query": "How do I release the folding cart handle?",
+    "candidates": [
+      {
+        "id": "transfer-5-1",
+        "text": "Squeeze both side tabs to unlock the folding cart handle.",
+        "relevant": true
+      },
+      {
+        "id": "transfer-5-2",
+        "text": "The folding chair has a release lever.",
+        "relevant": false
+      },
+      {
+        "id": "transfer-5-3",
+        "text": "The cart can carry two boxes.",
+        "relevant": false
+      },
+      {
+        "id": "transfer-5-4",
+        "text": "Pull the red cord to fold the cart base.",
+        "relevant": false
+      }
+    ]
+  },
+  {
+    "id": "transfer-6",
+    "query": "What did I promise to bring to the picnic?",
+    "candidates": [
+      {
+        "id": "transfer-6-1",
+        "text": "Jamie offered to bring bread to the picnic.",
+        "relevant": false
+      },
+      {
+        "id": "transfer-6-2",
+        "text": "The picnic blanket is in the car.",
+        "relevant": false
+      },
+      {
+        "id": "transfer-6-3",
+        "text": "I agreed to supply the lemonade for our picnic.",
+        "relevant": true
+      },
+      {
+        "id": "transfer-6-4",
+        "text": "Lemonade is on sale this week.",
+        "relevant": false
+      }
+    ]
+  },
+  {
+    "id": "transfer-7",
+    "query": "What time does the last shuttle leave the valley?",
+    "candidates": [
+      {
+        "id": "transfer-7-1",
+        "text": "Valley tickets are sold online.",
+        "relevant": false
+      },
+      {
+        "id": "transfer-7-2",
+        "text": "The final outbound shuttle from the valley departs at 8 pm.",
+        "relevant": true
+      },
+      {
+        "id": "transfer-7-3",
+        "text": "The last return shuttle from the summit leaves at nine.",
+        "relevant": false
+      },
+      {
+        "id": "transfer-7-4",
+        "text": "The first valley shuttle leaves at 7 am.",
+        "relevant": false
+      }
+    ]
+  },
+  {
+    "id": "transfer-8",
+    "query": "How do I get my clay bowl back after firing?",
+    "candidates": [
+      {
+        "id": "transfer-8-1",
+        "text": "The pottery counter closes at four.",
+        "relevant": false
+      },
+      {
+        "id": "transfer-8-2",
+        "text": "Pay for clay at the supply desk.",
+        "relevant": false
+      },
+      {
+        "id": "transfer-8-3",
+        "text": "Fired plates are on display.",
+        "relevant": false
+      },
+      {
+        "id": "transfer-8-4",
+        "text": "Present the numbered claim slip at the pottery counter to collect your fired bowl.",
+        "relevant": true
+      }
+    ]
+  },
+  {
+    "id": "transfer-9",
+    "query": "Which key opens the courtyard cabinet?",
+    "candidates": [
+      {
+        "id": "transfer-9-1",
+        "text": "The workshop cabinet uses a flat iron key.",
+        "relevant": false
+      },
+      {
+        "id": "transfer-9-2",
+        "text": "The courtyard has six benches.",
+        "relevant": false
+      },
+      {
+        "id": "transfer-9-3",
+        "text": "The copper tag identifies the gate key.",
+        "relevant": false
+      },
+      {
+        "id": "transfer-9-4",
+        "text": "Use the little copper key for the cabinet in the courtyard.",
+        "relevant": true
+      }
+    ]
+  },
+  {
+    "id": "transfer-10",
+    "query": "What thickness did I choose for the cork board?",
+    "candidates": [
+      {
+        "id": "transfer-10-1",
+        "text": "My teammate bought the twelve millimeter board.",
+        "relevant": false
+      },
+      {
+        "id": "transfer-10-2",
+        "text": "The cork samples range from four to sixteen millimeters.",
+        "relevant": false
+      },
+      {
+        "id": "transfer-10-3",
+        "text": "I ordered the eight millimeter cork board.",
+        "relevant": true
+      },
+      {
+        "id": "transfer-10-4",
+        "text": "The board is for the landing.",
+        "relevant": false
+      }
+    ]
+  },
+  {
+    "id": "transfer-11",
+    "query": "Where are the instructions for the loom?",
+    "candidates": [
+      {
+        "id": "transfer-11-1",
+        "text": "The weaving manual is inside the red binder.",
+        "relevant": true
+      },
+      {
+        "id": "transfer-11-2",
+        "text": "The sewing machine guide is in the top drawer.",
+        "relevant": false
+      },
+      {
+        "id": "transfer-11-3",
+        "text": "The loom stands in the studio.",
+        "relevant": false
+      },
+      {
+        "id": "transfer-11-4",
+        "text": "The red binder also has invoices.",
+        "relevant": false
+      }
+    ]
+  },
+  {
+    "id": "transfer-12",
+    "query": "What day does the book exchange meet in winter?",
+    "candidates": [
+      {
+        "id": "transfer-12-1",
+        "text": "The summer book swap meets on Fridays.",
+        "relevant": false
+      },
+      {
+        "id": "transfer-12-2",
+        "text": "The winter book swap meets on Sundays.",
+        "relevant": true
+      },
+      {
+        "id": "transfer-12-3",
+        "text": "Books may be dropped off any day.",
+        "relevant": false
+      },
+      {
+        "id": "transfer-12-4",
+        "text": "The winter chess club meets Saturdays.",
+        "relevant": false
+      }
+    ]
+  },
+  {
+    "id": "transfer-13",
+    "query": "Which tower should I photograph at sunrise?",
+    "candidates": [
+      {
+        "id": "transfer-13-1",
+        "text": "My shot list says to take the bell tower at first light.",
+        "relevant": true
+      },
+      {
+        "id": "transfer-13-2",
+        "text": "There are two towers in the old town.",
+        "relevant": false
+      },
+      {
+        "id": "transfer-13-3",
+        "text": "The water tower is on the sunset list.",
+        "relevant": false
+      },
+      {
+        "id": "transfer-13-4",
+        "text": "Sunrise is at six.",
+        "relevant": false
+      }
+    ]
+  },
+  {
+    "id": "transfer-14",
+    "query": "What do I use to line the seed tray?",
+    "candidates": [
+      {
+        "id": "transfer-14-1",
+        "text": "Line the tool tray with foam.",
+        "relevant": false
+      },
+      {
+        "id": "transfer-14-2",
+        "text": "The seed tray has six cells.",
+        "relevant": false
+      },
+      {
+        "id": "transfer-14-3",
+        "text": "My gardening note says to line the seed tray with damp paper.",
+        "relevant": true
+      },
+      {
+        "id": "transfer-14-4",
+        "text": "I keep paper in the cabinet.",
+        "relevant": false
+      }
+    ]
+  },
+  {
+    "id": "transfer-15",
+    "query": "How much ribbon remains on my green spool?",
+    "candidates": [
+      {
+        "id": "transfer-15-1",
+        "text": "The shop sells ribbon by the meter.",
+        "relevant": false
+      },
+      {
+        "id": "transfer-15-2",
+        "text": "The green spool originally held ten meters.",
+        "relevant": false
+      },
+      {
+        "id": "transfer-15-3",
+        "text": "The red spool has seven meters left.",
+        "relevant": false
+      },
+      {
+        "id": "transfer-15-4",
+        "text": "My green spool has three meters of ribbon left.",
+        "relevant": true
+      }
+    ]
+  },
+  {
+    "id": "transfer-16",
+    "query": "Which gate is open during the afternoon break?",
+    "candidates": [
+      {
+        "id": "transfer-16-1",
+        "text": "The garden path needs sweeping.",
+        "relevant": false
+      },
+      {
+        "id": "transfer-16-2",
+        "text": "The service gate is closed all afternoon.",
+        "relevant": false
+      },
+      {
+        "id": "transfer-16-3",
+        "text": "Use the garden gate between lunch and the end of afternoon break.",
+        "relevant": true
+      },
+      {
+        "id": "transfer-16-4",
+        "text": "The main gate opens after the break.",
+        "relevant": false
+      }
+    ]
+  },
+  {
+    "id": "transfer-17",
+    "query": "Which camera did I rent for the parade?",
+    "candidates": [
+      {
+        "id": "transfer-17-1",
+        "text": "The rental shop stocks compact cameras.",
+        "relevant": false
+      },
+      {
+        "id": "transfer-17-2",
+        "text": "A friend rented a mirrorless camera for the parade.",
+        "relevant": false
+      },
+      {
+        "id": "transfer-17-3",
+        "text": "The camera rental deposit was refunded.",
+        "relevant": false
+      },
+      {
+        "id": "transfer-17-4",
+        "text": "I bought film for the parade.",
+        "relevant": false
+      }
+    ]
+  },
+  {
+    "id": "transfer-18",
+    "query": "What was its price?",
+    "candidates": [
+      {
+        "id": "transfer-18-1",
+        "text": "The poster was free.",
+        "relevant": false
+      },
+      {
+        "id": "transfer-18-2",
+        "text": "The shop lists prices online.",
+        "relevant": false
+      },
+      {
+        "id": "transfer-18-3",
+        "text": "The frame cost four credits.",
+        "relevant": false
+      },
+      {
+        "id": "transfer-18-4",
+        "text": "A pencil costs one credit.",
+        "relevant": false
+      }
+    ]
+  },
+  {
+    "id": "transfer-19",
+    "query": "Who approved the newer trail map?",
+    "candidates": [
+      {
+        "id": "transfer-19-1",
+        "text": "Jules approved the newer cycle map.",
+        "relevant": false
+      },
+      {
+        "id": "transfer-19-2",
+        "text": "The newer trail map is at the printer.",
+        "relevant": false
+      },
+      {
+        "id": "transfer-19-3",
+        "text": "The earlier trail map was signed off by Rowan.",
+        "relevant": false
+      },
+      {
+        "id": "transfer-19-4",
+        "text": "The trail crosses a bridge.",
+        "relevant": false
+      }
+    ]
+  },
+  {
+    "id": "transfer-20",
+    "query": "Which desk takes lost hats after closing?",
+    "candidates": [
+      {
+        "id": "transfer-20-1",
+        "text": "The front desk accepts lost hats during opening hours.",
+        "relevant": false
+      },
+      {
+        "id": "transfer-20-2",
+        "text": "Lost bags are kept downstairs.",
+        "relevant": false
+      },
+      {
+        "id": "transfer-20-3",
+        "text": "The desk has a bell.",
+        "relevant": false
+      },
+      {
+        "id": "transfer-20-4",
+        "text": "After closing the side desk takes keys only.",
+        "relevant": false
+      }
+    ]
+  },
+  {
+    "id": "transfer-21",
+    "query": "How many festival passes did I actually use?",
+    "candidates": [
+      {
+        "id": "transfer-21-1",
+        "text": "Unused passes can be returned.",
+        "relevant": false
+      },
+      {
+        "id": "transfer-21-2",
+        "text": "The festival lasted three days.",
+        "relevant": false
+      },
+      {
+        "id": "transfer-21-3",
+        "text": "I bought four festival passes.",
+        "relevant": false
+      },
+      {
+        "id": "transfer-21-4",
+        "text": "My cousin used two passes.",
+        "relevant": false
+      }
+    ]
+  },
+  {
+    "id": "transfer-22",
+    "query": "Which train stops at Meadow Hall this Sunday?",
+    "candidates": [
+      {
+        "id": "transfer-22-1",
+        "text": "The bus to Meadow Hall runs Sunday.",
+        "relevant": false
+      },
+      {
+        "id": "transfer-22-2",
+        "text": "The blue train stops at Meadow Hall on weekdays.",
+        "relevant": false
+      },
+      {
+        "id": "transfer-22-3",
+        "text": "Sunday trains stop at Meadow Park.",
+        "relevant": false
+      },
+      {
+        "id": "transfer-22-4",
+        "text": "Meadow Hall is closed Monday.",
+        "relevant": false
+      }
+    ]
+  },
+  {
+    "id": "transfer-23",
+    "query": "Which shelf holds the unopened orange glaze?",
+    "candidates": [
+      {
+        "id": "transfer-23-1",
+        "text": "The orange glaze was delivered on Friday.",
+        "relevant": false
+      },
+      {
+        "id": "transfer-23-2",
+        "text": "The opened orange glaze is on shelf B.",
+        "relevant": false
+      },
+      {
+        "id": "transfer-23-3",
+        "text": "The shelves are numbered.",
+        "relevant": false
+      },
+      {
+        "id": "transfer-23-4",
+        "text": "The unopened blue glaze is on shelf A.",
+        "relevant": false
+      }
+    ]
+  },
+  {
+    "id": "transfer-24",
+    "query": "When is my next appointment with the tuner?",
+    "candidates": [
+      {
+        "id": "transfer-24-1",
+        "text": "My last tuning appointment was in June.",
+        "relevant": false
+      },
+      {
+        "id": "transfer-24-2",
+        "text": "The tuner works on Mondays.",
+        "relevant": false
+      },
+      {
+        "id": "transfer-24-3",
+        "text": "The piano needs another tuning.",
+        "relevant": false
+      },
+      {
+        "id": "transfer-24-4",
+        "text": "I booked a plumber for Tuesday.",
+        "relevant": false
+      }
+    ]
+  },
+  {
+    "id": "transfer-25",
+    "query": "Where should I pick it up?",
+    "candidates": [
+      {
+        "id": "transfer-25-1",
+        "text": "The parcel counter opens early.",
+        "relevant": false
+      },
+      {
+        "id": "transfer-25-2",
+        "text": "The repaired bag is at reception.",
+        "relevant": false
+      },
+      {
+        "id": "transfer-25-3",
+        "text": "The receipt is in my pocket.",
+        "relevant": false
+      },
+      {
+        "id": "transfer-25-4",
+        "text": "The spare chair is at the loading dock.",
+        "relevant": false
+      }
+    ]
+  }
+]
