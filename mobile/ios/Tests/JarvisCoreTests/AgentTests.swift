@@ -52,7 +52,7 @@ private struct FixedMemoryDistance: MemorySemanticMatcher {
     }
     func testRepeatedDeniedWriteIsBlocked() async throws {
         let a = try Agent(engine: Scripted([.init("save_memory", "secret"), .init("save_memory", "secret"), .init("reply", "No write")]), file: path())
-        _ = try await a.start("Remember this"); let s = try await a.approve(false); XCTAssertTrue(s.notes.isEmpty); XCTAssertEqual(s.status, .complete)
+        _ = try await a.start("Remember this"); let s = try await a.approve(false); XCTAssertTrue(s.notes.isEmpty); XCTAssertEqual(s.status, .cancelled)
     }
     func testResumeFromCheckpoint() async throws {
         let f = path(); try FileManager.default.createDirectory(at: f.deletingLastPathComponent(), withIntermediateDirectories: true)

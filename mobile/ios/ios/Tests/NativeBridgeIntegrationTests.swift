@@ -37,7 +37,7 @@ private actor ScriptedModel: Intelligence {
     func testNativeSessionCoordinatorKeepsMemoryAndHistorySeparate() async throws {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: dir) }
-        let c = try SessionCoordinator(root: dir, engine: ScriptedModel([.init("save_memory", "synthetic blue"), .init("reply", "saved"), .init("reply", "other")]),
+        let c = try SessionCoordinator(root: dir, engine: ScriptedModel([.init("save_memory", "synthetic blue"), .init("reply", "other")]),
                                        bridge: NativeConversationBridge(), authorization: NativeToolAuthorization())
         let first = c.activeID
         try await c.submit("remember synthetic blue")
@@ -65,7 +65,7 @@ private actor ScriptedModel: Intelligence {
         XCTAssertThrowsError(try reopened.select(first))
         try await reopened.approve(false)
         XCTAssertTrue(reopened.snapshot.notes.isEmpty)
-        XCTAssertEqual(reopened.snapshot.status, .complete)
+        XCTAssertEqual(reopened.snapshot.status, .cancelled)
         try reopened.select(first); XCTAssertEqual(reopened.snapshot.status, .idle)
     }
 
@@ -151,7 +151,7 @@ private actor ScriptedModel: Intelligence {
                               file: dir.appendingPathComponent("state.json"), bridge: NativeConversationBridge(), authorization: NativeToolAuthorization())
         _ = try await agent.start("Remember synthetic")
         let result = try await agent.approve(false)
-        XCTAssertEqual(result.status, .complete)
+        XCTAssertEqual(result.status, .cancelled)
         XCTAssertTrue(result.notes.isEmpty)
     }
 }

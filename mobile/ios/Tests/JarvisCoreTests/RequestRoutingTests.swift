@@ -32,7 +32,7 @@ private actor RoutingScript: Intelligence {
         XCTAssertEqual(trace?.modelActions, ["search_memory", "reply", "reply"])
         XCTAssertEqual(trace?.reads, [])
         XCTAssertEqual(trace?.toolOutputEchoesRejected, 1)
-        XCTAssertFalse(prompts[1].contains("Water starts germination"))
+        XCTAssertTrue(prompts[1].contains("Water starts germination"))
         XCTAssertFalse(result.messages.contains { $0.role == "tool" })
         XCTAssertEqual(result.messages.last?.text, "A battery converts chemical energy into electrical energy.")
         XCTAssertEqual(result.status, .complete)
@@ -63,7 +63,7 @@ private actor RoutingScript: Intelligence {
 
     func testEmptyPersonalMemorySearchProducesHonestAnswerWithoutSecondCall() async throws {
         let agent = try Agent(engine: Scripted([.init("search_memory", "favorite color")]), file: path())
-        let result = try await agent.run(input: "What is my favorite color?", context: nil)
+        let result = try await agent.run(input: "Search my memory for my favorite color.", context: nil)
         let trace = await agent.executionTrace()
         XCTAssertEqual(result.content, "I couldn’t find a saved memory that answers that.")
         XCTAssertEqual(trace?.reads.first?.count, 0)
@@ -74,7 +74,7 @@ private actor RoutingScript: Intelligence {
 
     func testPersonalReadIsSearchedOnceAndCanReportRequestedNote() async throws {
         let engine = RoutingScript([.init("save_memory", "Favorite color is blue."),
-                                    .init("reply", "Saved."), .init("search_memory", "favorite color"),
+                                    .init("search_memory", "favorite color"),
                                     .init("search_memory", "favorite color"),
                                     .init("reply", "Favorite color is blue.")])
         let agent = try Agent(engine: engine, file: path())
@@ -82,8 +82,8 @@ private actor RoutingScript: Intelligence {
         _ = try await agent.approve(true)
         let result = try await agent.run(input: "Show my saved notes about my favorite color.", context: nil)
         let prompts = await engine.prompts
-        XCTAssertTrue(prompts[3].contains("Favorite color is blue."))
-        XCTAssertFalse(prompts[3].contains("Memory search found"))
+        XCTAssertTrue(prompts[2].contains("Favorite color is blue."))
+        XCTAssertFalse(prompts[2].contains("Memory search found"))
         XCTAssertEqual(result.toolResults.map(\.toolName), ["search_memory"])
         XCTAssertEqual(result.content, "Favorite color is blue.")
     }

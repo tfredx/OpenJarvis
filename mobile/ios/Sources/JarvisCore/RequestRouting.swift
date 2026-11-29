@@ -8,7 +8,7 @@ public enum ExecutionRoute: String, Codable, Sendable {
         func matches(_ pattern: String) -> Bool {
             value.range(of: pattern, options: [.regularExpression, .caseInsensitive]) != nil
         }
-        if matches(#"^(?:please\s+)?(?:remember\b(?!\s+what\b)|save (?:this|a note|to memory)\b)"#) {
+        if matches(#"^(?:please\s+)?(?:remember\b(?!\s+what\b)|save (?:this|a note|to memory)\b|update my\b)"#) {
             return .nativeWrite
         }
         if matches(#"^(?:please\s+)?(?:search (?:my )?memor(?:y|ies)\b|(?:show|list) (?:my )?(?:saved )?(?:notes|memories)\b|do you remember\b|what (?:did I|have I) (?:save|tell you|ask you to remember)\b|what (?:is|are|was) my\b|when is my\b)"#) {
@@ -78,6 +78,14 @@ public struct AgentExecutionTrace: Codable, Sendable, Equatable {
     public var modelCalls: Int = 0
     public var toolOutputEchoesRejected: Int = 0
     public var finalProvenance: String?
+    public var contextMessages: [Int] = []
+    public var contextOmissions: [Int] = []
+    public var contextBytes: [Int] = []
+    public var contextIncludesPriorDialogue = false
+    public var modelContextAssemblyMilliseconds: [Int] = []
+    public var requiredObligation: String?
+    public var fulfilledObligation: String?
+    public var approvalOutcome: String?
 
     static func sanitizedAction(_ action: String) -> String {
         switch action {

@@ -26,8 +26,8 @@ import XCTest
         let journal = scratch.appendingPathComponent(SQLiteMigrationJournal.journalName)
         try JSONEncoder().encode(SQLiteMigrationJournal.Record(version: 1, stageDirectory: staleName)).write(to: journal)
         let c = try SessionCoordinator(root: source, engine: Scripted([
-            .init("save_memory", "synthetic blue"), .init("reply", "saved"),
-            .init("save_memory", "synthetic green"), .init("reply", "saved")
+            .init("save_memory", "synthetic blue"),
+            .init("save_memory", "synthetic green")
         ]))
         let first = c.activeID
         try await c.submit("remember blue"); try await c.approve(true)

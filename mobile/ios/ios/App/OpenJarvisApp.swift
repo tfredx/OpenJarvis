@@ -116,7 +116,9 @@ struct AppleEngine: Intelligence {
                 device: UIDevice.current.model,
                 operatingSystem: ProcessInfo.processInfo.operatingSystemVersionString,
                 appVersion: version,
-                build: build
+                build: build,
+                sourceCommit: Bundle.main.object(forInfoDictionaryKey: "OpenJarvisSourceCommit") as? String,
+                modelAvailable: SystemLanguageModel.default.isAvailable
             )
             let includeSyntheticReplies = inspectSyntheticReplies
             let report = try await PhysicalInferenceDiagnostics.run(
@@ -210,7 +212,7 @@ struct RootView: View {
                 #if DEBUG
                 NavigationLink("On-device retrieval research") { DeviceResearchView(app: model) }
                 #endif
-                Toggle("Include synthetic replies in report", isOn: $model.inspectSyntheticReplies).disabled(model.diagnosticsRunning); Text("Runs an isolated synthetic session. Reports include routes, tool counts and timing. Turn on reply inspection to include generated synthetic answers.").font(.footnote).foregroundStyle(.secondary); Button(model.diagnosticsRunning ? "Running diagnostics…" : "Run local inference diagnostics") { Task { await model.runDiagnostics() } }.disabled(model.diagnosticsRunning || !model.canChangeSessions); if !model.diagnosticReport.isEmpty { ShareLink(item: model.diagnosticReport) { Label("Share diagnostics report", systemImage: "square.and.arrow.up") }; Text("This records a device run only when you start it. No on-device results are assumed.").font(.caption).foregroundStyle(.secondary) } }; Section("Privacy") { Text("Each conversation has its own history, approved memories and task state. Data is stored locally and excluded from backup. Deleting a memory does not erase earlier conversation messages."); Button("Erase all local conversations and memory", role: .destructive) { confirmErase = true }.disabled(!model.canChangeSessions) } }.navigationTitle("Settings") }.tabItem { Label("Settings", systemImage: "gearshape") }
+                Toggle("Include synthetic replies and context", isOn: $model.inspectSyntheticReplies).disabled(model.diagnosticsRunning); Text("Runs an isolated synthetic session. Reports include routes, tool counts and timing. Turn on reply inspection to include generated synthetic answers.").font(.footnote).foregroundStyle(.secondary); Button(model.diagnosticsRunning ? "Running diagnostics…" : "Run local inference diagnostics") { Task { await model.runDiagnostics() } }.disabled(model.diagnosticsRunning || !model.canChangeSessions); if !model.diagnosticReport.isEmpty { ShareLink(item: model.diagnosticReport) { Label("Share diagnostics report", systemImage: "square.and.arrow.up") }; Text("This records a device run only when you start it. No on-device results are assumed.").font(.caption).foregroundStyle(.secondary) } }; Section("Privacy") { Text("Each conversation has its own history, approved memories and task state. Data is stored locally and excluded from backup. Deleting a memory does not erase earlier conversation messages."); Button("Erase all local conversations and memory", role: .destructive) { confirmErase = true }.disabled(!model.canChangeSessions) } }.navigationTitle("Settings") }.tabItem { Label("Settings", systemImage: "gearshape") }
         }.tint(.cyan).safeAreaInset(edge: .top) {
             #if OPENJARVIS_DIAGNOSTIC_BUILD
             Text("Experimental diagnostic build")

@@ -41,7 +41,7 @@ private struct SyntheticSemanticMatcher: MemorySemanticMatcher {
             }
         )
 
-        XCTAssertEqual(report.schemaVersion, 3)
+        XCTAssertEqual(report.schemaVersion, 4)
         XCTAssertEqual(report.observations.map(\.scenario), [
             "basic-generation", "no-tools-no-memory", "germination-paraphrase", "plant-from-seed",
             "related-tree-growth", "unrelated-battery", "germination-repeat-1", "germination-repeat-2"

@@ -10,6 +10,7 @@ struct DeviceResearchView: View {
         let corpus: String
         let operatingSystem: String
         let build: String
+        let sourceCommit: String?
         var results: [String: [ResearchObservation]]
     }
 
@@ -62,7 +63,9 @@ struct DeviceResearchView: View {
     private var checkpoint: Checkpoint {
         Checkpoint(corpus: ResearchBenchmark.corpusID,
                    operatingSystem: ProcessInfo.processInfo.operatingSystemVersionString,
-                   build: build, results: results)
+                   build: build,
+                   sourceCommit: Bundle.main.object(forInfoDictionaryKey: "OpenJarvisSourceCommit") as? String,
+                   results: results)
     }
 
     private func save() throws {
@@ -76,7 +79,7 @@ struct DeviceResearchView: View {
             guard FileManager.default.fileExists(atPath: url.path) else { return }
             let saved = try JSONDecoder().decode(Checkpoint.self, from: Data(contentsOf: url))
             guard saved.corpus == checkpoint.corpus, saved.operatingSystem == checkpoint.operatingSystem,
-                  saved.build == checkpoint.build else {
+                  saved.build == checkpoint.build, saved.sourceCommit == checkpoint.sourceCommit else {
                 status = "Prior results belong to a different build or OS. Clear synthetic results to start."
                 bootFailed = true
                 return

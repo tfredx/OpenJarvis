@@ -7,12 +7,17 @@ public struct InferenceDiagnosticEnvironment: Codable, Sendable, Equatable {
     public let operatingSystem: String
     public let appVersion: String
     public let build: String
+    public let sourceCommit: String?
+    public let modelAvailable: Bool?
 
-    public init(device: String, operatingSystem: String, appVersion: String, build: String) {
+    public init(device: String, operatingSystem: String, appVersion: String, build: String,
+                sourceCommit: String? = nil, modelAvailable: Bool? = nil) {
         self.device = device
         self.operatingSystem = operatingSystem
         self.appVersion = appVersion
         self.build = build
+        self.sourceCommit = sourceCommit
+        self.modelAvailable = modelAvailable
     }
 }
 
@@ -66,6 +71,7 @@ public struct InferenceDiagnosticObservation: Codable, Sendable, Equatable {
     public let expectedConceptPresent: Bool?
     public let identicalToEarlierAssistantReply: String?
     public let syntheticReply: String?
+    public let syntheticContext: [String]?
 }
 
 public struct InferenceDiagnosticReport: Codable, Sendable, Equatable {
@@ -77,7 +83,7 @@ public struct InferenceDiagnosticReport: Codable, Sendable, Equatable {
 
     public init(startedAt: Date, completedAt: Date, environment: InferenceDiagnosticEnvironment,
                 observations: [InferenceDiagnosticObservation]) {
-        schemaVersion = 3
+        schemaVersion = 4
         self.startedAt = startedAt
         self.completedAt = completedAt
         self.environment = environment
@@ -205,7 +211,8 @@ public enum PhysicalInferenceDiagnostics {
                     expectedConceptPresent: scenario.id == "unrelated-battery"
                         ? reply.range(of: "electric", options: .caseInsensitive) != nil : nil,
                     identicalToEarlierAssistantReply: repeatedReply,
-                    syntheticReply: includeSyntheticReplies ? String(reply.prefix(2_000)) : nil
+                    syntheticReply: includeSyntheticReplies ? String(reply.prefix(2_000)) : nil,
+                    syntheticContext: includeSyntheticReplies ? trace.map { String($0.prefix(7_000)) } : nil
                 ))
             }
 

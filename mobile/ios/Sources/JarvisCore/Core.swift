@@ -21,6 +21,7 @@ public struct Snapshot: Codable, Sendable, Equatable {
     public var toolUseDenied: Bool? = false
     public var memoryAccessDenied: Bool? = false
     var taskReads: [TaskRead]?
+    var pendingReplacementKey: String?
     public init() {}
 }
 private struct MobileInferenceEnvelope: Encodable {
@@ -108,6 +109,7 @@ public actor Agent: OpenJarvisAgentRuntime {
         state.toolUseDenied = RequestToolPolicy.deniesTools(in: text)
         state.memoryAccessDenied = RequestToolPolicy.deniesMemory(in: text)
         state.taskReads = []
+        state.pendingReplacementKey = nil
         state.status = .running
     }
     public func resume() async throws -> Snapshot {
@@ -117,25 +119,34 @@ public actor Agent: OpenJarvisAgentRuntime {
         guard !active, state.status == .approval, let pending = state.pending, pending.action == "save_memory" else { throw AgentError.noApproval }
         if allow {
             guard permits("save_memory"), state.memoryWriteDenied != true,
+                  state.toolUseDenied != true, state.memoryAccessDenied != true,
                   !pending.value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
                   pending.value.count <= 2000 else { throw AgentError.invalidDecision }
         }
+        let prior = state
         if allow {
+            if let key = state.pendingReplacementKey {
+                state.notes.removeAll { MemoryFact.parse($0.text)?.key == key }
+            }
             state.notes.append(Note(pending.value))
             state.messages.append(Message("tool", "Memory saved by explicit user approval."))
         }
-        else { state.memoryWriteDenied = true; state.messages.append(Message("tool", "User declined memory write. Do not request it again in this task.")) }
-        state.pending = nil; state.status = .running
-        if state.steps >= maxSteps {
-            state.taskReads = nil
-            state.messages.append(Message("assistant", allow ? "Memory saved with your approval." : "Memory was not saved."))
-            state.status = .complete; try save(); return state
-        }
-        return try await run().snapshot
+        state.memoryWriteDenied = !allow
+        state.pending = nil
+        state.pendingReplacementKey = nil
+        state.taskReads = nil
+        state.messages.append(Message("assistant", allow ? "Memory saved with your approval." : "Memory was not saved."))
+        state.status = allow ? .complete : .cancelled
+        do { try save() }
+        catch { state = prior; throw error }
+        trace?.approvalOutcome = allow ? "approved" : "denied"
+        trace?.finalProvenance = "approvalOutcome"
+        if allow { trace?.fulfilledObligation = ExecutionObligation.approvedWrite.rawValue }
+        return state
     }
     public func cancel() throws -> Snapshot {
         guard !active else { throw AgentError.busy }
-        state.pending = nil; state.taskReads = nil; state.status = .cancelled; try save(); return state
+        state.pending = nil; state.pendingReplacementKey = nil; state.taskReads = nil; state.status = .cancelled; try save(); return state
     }
     public func deleteMemory(_ id: UUID) throws -> Snapshot {
         guard !active, state.status != .running, state.status != .approval else { throw AgentError.busy }
@@ -152,8 +163,50 @@ public actor Agent: OpenJarvisAgentRuntime {
         let beforeTask = userIndex.map { state.messages.prefix($0) } ?? state.messages.prefix(0)
         let route = ExecutionRoute.classify(latest, hasDialogue: beforeTask.contains { $0.role == "assistant" })
         trace = AgentExecutionTrace(route: route)
+        let obligation = ExecutionObligation(route)
+        trace?.requiredObligation = obligation.rawValue
+        let mayReadPrior = !RequestToolPolicy.deniesTools(in: latest) && !RequestToolPolicy.deniesMemory(in: latest)
+            && state.toolUseDenied != true && state.memoryAccessDenied != true
         do {
             try save()
+            try Task.checkCancellation()
+            if obligation == .approvedWrite {
+                guard mayReadPrior, permits("save_memory"), state.memoryWriteDenied != true else {
+                    try finish("Memory was not saved because this request cannot use memory writes.",
+                               provenance: "permissionDenial", status: .cancelled)
+                    return (state, toolResults)
+                }
+                if let write = MemoryFact.explicitWrite(latest) {
+                    state.pending = Decision("save_memory", write.text)
+                    state.pendingReplacementKey = write.replaces
+                    state.status = .approval
+                    trace?.approvalOutcome = "pending"
+                    try save()
+                    return (state, toolResults)
+                }
+            }
+            if obligation == .personalEvidence, let key = MemoryFact.recallKey(latest) {
+                guard mayReadPrior else {
+                    try finish("I can’t establish that with the context available for this request.",
+                               provenance: "noMemoryFallback")
+                    return (state, toolResults)
+                }
+                let matches = permits("search_memory")
+                    ? state.notes.compactMap { MemoryFact.parse($0.text) }.filter { $0.key == key } : []
+                if permits("search_memory") { trace?.reads.append(.init(tool: "search_memory", count: matches.count)) }
+                let values = Set(matches.map { $0.value.trimmingCharacters(in: .punctuationCharacters).lowercased() })
+                if values.count == 1, let fact = matches.last {
+                    trace?.fulfilledObligation = obligation.rawValue
+                    try finish(fact.value, provenance: "approvedMemoryFact")
+                } else if matches.isEmpty, let fact = beforeTask.reversed().lazy.filter({ $0.role == "user" })
+                    .compactMap({ MemoryFact.parse($0.text, explicitlyPersonal: true) }).first(where: { $0.key == key }) {
+                    trace?.fulfilledObligation = obligation.rawValue
+                    try finish(fact.value, provenance: "threadFact")
+                } else {
+                    try finish("I couldn’t establish that from your saved memories.", provenance: "noMemoryFallback")
+                }
+                return (state, toolResults)
+            }
             while state.steps < maxSteps {
                 try Task.checkCancellation()
                 let reads = (state.taskReads ?? []).filter { read in
@@ -168,23 +221,19 @@ public actor Agent: OpenJarvisAgentRuntime {
                     && (action != "save_memory" || state.memoryWriteDenied != true)
                 }
                 let current = userIndex.map { Array(state.messages[$0...]) } ?? []
-                let restrictions = state.memoryAccessDenied == true || state.toolUseDenied == true
-                let prior = restrictions || route == .direct || route == .clarification
-                    ? [] : beforeTask.suffix(32).filter { $0.role == "user" || $0.role == "assistant" }
-                let currentContext = current.filter {
-                    $0.role != "tool" || $0.text == "Memory saved by explicit user approval."
-                    || $0.text == "User declined memory write. Do not request it again in this task."
-                }
-                let taskMessages = prior + currentContext
-                let history = try taskMessages.map { message -> WireMessage in
-                    guard let role = WireMessage.Role(rawValue: message.role) else { throw BridgeError.invalidRole }
-                    return WireMessage(role: role, content: String(message.text.prefix(1000)))
-                }
-                let window = try verifiedWindow(WireConversation(messages: history, maxMessages: 6), using: bridge)
+                let contextStart = ContinuousClock.now
+                let context = try ConversationContext.assemble(prior: beforeTask, current: current,
+                                                              mayReadPrior: mayReadPrior, bridge: bridge)
+                trace?.contextMessages.append(context.messages.count)
+                trace?.contextOmissions.append(context.omitted)
+                trace?.contextBytes.append(context.encodedBytes)
+                trace?.contextIncludesPriorDialogue = context.includedPrior > 0
+                let elapsed = contextStart.duration(to: .now).components
+                trace?.modelContextAssemblyMilliseconds.append(Int(elapsed.seconds * 1000 + elapsed.attoseconds / 1_000_000_000_000_000))
                 let upstreamContext = UpstreamAgentContext(
-                    conversation: UpstreamConversation(messages: window.map {
+                    conversation: UpstreamConversation(messages: context.messages.map {
                         UpstreamConversationMessage(role: $0.role, content: $0.content)
-                    }, maxMessages: 6),
+                    }, maxMessages: ConversationContext.bridgeLimit),
                     tools: actions,
                     metadata: [
                         "default_deny": .bool(true),
@@ -229,10 +278,44 @@ public actor Agent: OpenJarvisAgentRuntime {
                         try save()
                         continue
                     }
-                    trace?.finalProvenance = reads.isEmpty ? "model" : "modelWithToolEvidence"
-                    state.taskReads = nil
-                    state.messages.append(Message("assistant", d.value)); state.status = .complete
-                    try save(); return (state, toolResults)
+                    switch obligation {
+                    case .approvedWrite:
+                        try finish("What exact fact would you like me to save?", provenance: "clarification", status: .cancelled)
+                    case .authoritativeClock:
+                        guard route.actions(for: latest).contains("current_time"), permits("current_time"),
+                              state.toolUseDenied != true else {
+                            try finish("I can’t read the device clock for this request.", provenance: "permissionDenial")
+                            return (state, toolResults)
+                        }
+                        let currentDate: Date
+                        if let read = reads.first, case .time(let raw) = read,
+                           let readDate = ISO8601DateFormatter().date(from: raw) {
+                            currentDate = readDate
+                        } else {
+                            currentDate = Date()
+                            let value = ISO8601DateFormatter().string(from: currentDate)
+                            let read = TaskRead.time(value)
+                            trace?.reads.append(.init(tool: read.toolName, count: read.count))
+                            toolResults.append(UpstreamToolResult(toolName: read.toolName, content: value,
+                                                                  metadata: ["result": read.payload]))
+                            state.messages.append(Message("tool", value))
+                        }
+                        trace?.fulfilledObligation = obligation.rawValue
+                        try finish("The local time is \(currentDate.formatted(date: .omitted, time: .shortened)).",
+                                   provenance: "deviceClock")
+                    case .personalEvidence:
+                        let supplied = reads.contains { read in
+                            guard case .memory(let matches) = read else { return false }
+                            return matches.contains(reply)
+                        }
+                        if supplied { trace?.fulfilledObligation = obligation.rawValue }
+                        try finish(supplied ? reply : "I couldn’t establish that from the available memory evidence.",
+                                   provenance: supplied ? "approvedMemoryFact" : "noMemoryFallback")
+                    case .reply:
+                        trace?.fulfilledObligation = obligation.rawValue
+                        try finish(d.value, provenance: "model")
+                    }
+                    return (state, toolResults)
                 case "search_memory":
                     let matches = search(d.value).prefix(5).map { String($0.text.prefix(500)) }
                     let read = TaskRead.memory(matches)
@@ -260,7 +343,7 @@ public actor Agent: OpenJarvisAgentRuntime {
                 case "save_memory":
                     if state.memoryWriteDenied == true { state.messages.append(Message("tool", "Memory write blocked: user previously declined.")); try save(); continue }
                     guard !d.value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, d.value.count <= 2000 else { throw AgentError.invalidDecision }
-                    state.pending = d; state.status = .approval; try save(); return (state, toolResults)
+                    state.pending = d; state.status = .approval; trace?.approvalOutcome = "pending"; try save(); return (state, toolResults)
                 default: throw AgentError.invalidDecision
                 }
                 try save()
@@ -275,6 +358,14 @@ public actor Agent: OpenJarvisAgentRuntime {
         MemoryRetrieval.rank(query: q, notes: Array(state.notes.reversed())) { [memoryMatcher] query, note in
             memoryMatcher.distance(query: query, note: note)
         }
+    }
+
+    private func finish(_ text: String, provenance: String, status: Status = .complete) throws {
+        state.taskReads = nil
+        state.messages.append(Message("assistant", text))
+        state.status = status
+        try save()
+        trace?.finalProvenance = provenance
     }
 
     private static func isToolEcho(_ reply: String, history: [Message]) -> Bool {

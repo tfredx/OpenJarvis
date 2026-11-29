@@ -3,9 +3,17 @@ include:
 name: OpenJarvisDiagnostic
 targets:
   OpenJarvisMobile:
+    info:
+      path: GeneratedDiagnosticInfo.plist
+      properties:
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        CFBundleDisplayName: "Jarvis Diagnostics"
+        OpenJarvisSourceCommit: "${OPENJARVIS_SOURCE_COMMIT}"
+        UILaunchScreen: {}
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: org.openjarvis.mobileprototype.diagnostic
         INFOPLIST_KEY_CFBundleDisplayName: "Jarvis Diagnostics"
-        CURRENT_PROJECT_VERSION: 6
+        CURRENT_PROJECT_VERSION: 7
         SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) REQUIRE_RUST_BRIDGE OPENJARVIS_DIAGNOSTIC_BUILD"
