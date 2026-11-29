@@ -5,36 +5,15 @@ import AppIntents
 import AVFoundation
 import UIKit
 
-struct AppleEngine: Intelligence {
-    func decide(prompt: String) async throws -> Decision {
-        var text = try await generate(
-            prompt: prompt,
-            instructions: "You are a careful local assistant. Follow the requested JSON schema; output JSON only."
-        ).trimmingCharacters(in: .whitespacesAndNewlines)
-        if text.hasPrefix("```"), let first = text.firstIndex(of: "\n"),
-           let last = text.range(of: "```", options: .backwards), last.lowerBound > first {
-            text = String(text[text.index(after: first)..<last.lowerBound])
-        }
-        do { return try JSONDecoder().decode(Decision.self, from: Data(text.utf8)) }
-        catch { throw InferenceFailure.malformedDecision }
-    }
-
-    func directReply(prompt: String) async throws -> String {
-        try await generate(prompt: prompt, instructions: "Answer the user's request directly in plain text.")
-    }
-
-    private func generate(prompt: String, instructions: String) async throws -> String {
-        try Task.checkCancellation()
-        guard SystemLanguageModel.default.isAvailable else { throw InferenceFailure.modelUnavailable }
-        let session = LanguageModelSession(instructions: instructions)
-        do { return try await session.respond(to: prompt).content }
-        catch is CancellationError { throw CancellationError() }
-        catch {
-            try Task.checkCancellation()
-            throw InferenceFailure.generation
-        }
+#if OPENJARVIS_DIAGNOSTIC_BUILD
+struct DiagnosticChatEngine: Intelligence, ConversationalInference {
+    let provider = AppleAgentInference()
+    func decide(prompt: String) async throws -> Decision { try await provider.decide(prompt: prompt) }
+    func converse(history: [WireMessage], request: String) async throws -> String {
+        try await provider.conversationalReply(history: history, request: request)
     }
 }
+#endif
 
 @MainActor final class AppState: ObservableObject {
     @Published private(set) var snapshot = Snapshot()
@@ -47,6 +26,11 @@ struct AppleEngine: Intelligence {
     @Published private(set) var diagnosticsRunning = false
     @Published var input = ""
     @Published var inspectSyntheticReplies = false
+    #if OPENJARVIS_DIAGNOSTIC_BUILD
+    @Published private(set) var conversationReport = ""
+    @Published private(set) var conversationProgress: String?
+    private var comparisonTask: Task<Void, Never>?
+    #endif
     private var coordinator: SessionCoordinator?
     private var task: Task<Void, Never>?
     private let speaker = AVSpeechSynthesizer()
@@ -66,7 +50,12 @@ struct AppleEngine: Intelligence {
             try directory.setResourceValues(values)
             try FileManager.default.setAttributes([.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication], ofItemAtPath: root.path)
             applicationSupportRoot = root
-            coordinator = try SessionCoordinator(root: root, engine: AppleEngine(), bridge: makeConversationBridge(), authorization: makeToolAuthorization())
+            #if OPENJARVIS_DIAGNOSTIC_BUILD
+            let inference: any Intelligence = DiagnosticChatEngine()
+            #else
+            let inference: any Intelligence = AppleAgentInference()
+            #endif
+            coordinator = try SessionCoordinator(root: root, engine: inference, bridge: makeConversationBridge(), authorization: makeToolAuthorization())
             refresh()
         } catch { self.error = error.localizedDescription }
     }
@@ -110,22 +99,12 @@ struct AppleEngine: Intelligence {
         diagnosticsRunning = true
         defer { diagnosticsRunning = false }
         do {
-            let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "unknown"
-            let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "unknown"
-            let environment = InferenceDiagnosticEnvironment(
-                device: UIDevice.current.model,
-                operatingSystem: ProcessInfo.processInfo.operatingSystemVersionString,
-                appVersion: version,
-                build: build,
-                sourceCommit: Bundle.main.object(forInfoDictionaryKey: "OpenJarvisSourceCommit") as? String,
-                modelAvailable: SystemLanguageModel.default.isAvailable
-            )
             let includeSyntheticReplies = inspectSyntheticReplies
             let report = try await PhysicalInferenceDiagnostics.run(
-                engine: AppleEngine(), root: applicationSupportRoot,
-                environment: environment, bridge: makeConversationBridge(),
+                engine: AppleAgentInference(), root: applicationSupportRoot,
+                environment: diagnosticEnvironment(), bridge: makeConversationBridge(),
                 authorization: makeToolAuthorization(),
-                directReply: { try await AppleEngine().directReply(prompt: $0) },
+                directReply: { try await AppleAgentInference().directReply(prompt: $0) },
                 includeSyntheticReplies: includeSyntheticReplies
             )
             let encoder = JSONEncoder()
@@ -136,6 +115,54 @@ struct AppleEngine: Intelligence {
             diagnosticReport = "Diagnostics could not complete. No conversation content was included."
         }
     }
+
+    private func diagnosticEnvironment() -> InferenceDiagnosticEnvironment {
+        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "unknown"
+        let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "unknown"
+        return InferenceDiagnosticEnvironment(
+            device: UIDevice.current.model,
+            operatingSystem: ProcessInfo.processInfo.operatingSystemVersionString,
+            appVersion: version,
+            build: build,
+            sourceCommit: Bundle.main.object(forInfoDictionaryKey: "OpenJarvisSourceCommit") as? String,
+            modelAvailable: SystemLanguageModel.default.isAvailable
+        )
+    }
+
+    #if OPENJARVIS_DIAGNOSTIC_BUILD
+    func startConversationComparison() {
+        guard canChangeSessions else { return }
+        diagnosticsRunning = true
+        conversationReport = ""
+        conversationProgress = "Starting…"
+        let inspect = inspectSyntheticReplies
+        let environment = diagnosticEnvironment()
+        comparisonTask = Task {
+            defer {
+                comparisonTask = nil
+                diagnosticsRunning = false
+                conversationProgress = nil
+            }
+            let report = await AppleAgentInference().compareConversations(
+                environment: environment, bridge: makeConversationBridge(),
+                includeSyntheticReplies: inspect
+            ) { completed, total in
+                await self.setComparisonProgress(completed, total)
+            }
+            let encoder = JSONEncoder()
+            encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+            if let data = try? encoder.encode(report) {
+                conversationReport = String(decoding: data, as: UTF8.self)
+            }
+        }
+    }
+
+    private func setComparisonProgress(_ completed: Int, _ total: Int) {
+        conversationProgress = "\(completed) of \(total) observations"
+    }
+
+    func cancelConversationComparison() { comparisonTask?.cancel() }
+    #endif
 
     #if DEBUG
     func runResearch(_ work: @MainActor () async -> Void) async {
@@ -208,9 +235,30 @@ struct RootView: View {
             SessionListView(model: model).tabItem { Label("Sessions", systemImage: "rectangle.stack") }
             TaskActivityView(model: model).tabItem { Label("Activity", systemImage: "waveform.path") }
             NavigationStack { List { if model.snapshot.notes.isEmpty { Text("Approved memories in this conversation appear here.").foregroundStyle(.secondary) }; ForEach(model.snapshot.notes) { note in HStack { Text(note.text); Spacer(); Button(role: .destructive) { model.delete(note.id) } label: { Image(systemName: "trash") }.disabled(model.busy || model.snapshot.status == .running || model.snapshot.status == .approval) } } }.navigationTitle("Memory · " + model.activeTitle) }.tabItem { Label("Memory", systemImage: "brain") }
-            NavigationStack { List { Section("Intelligence") { LabeledContent("Provider", value: "Apple on-device"); LabeledContent("Cloud fallback", value: "Off") }; Section("Build") { LabeledContent("Version", value: "0.3.2"); LabeledContent("Conversation bridge", value: conversationBridgeLabel); Text("Experimental mobile prototype. Agent orchestration remains Swift.") }; Section("Device diagnostics") {
+            NavigationStack { List { Section("Intelligence") { LabeledContent("Provider", value: "Apple on-device"); LabeledContent("Cloud fallback", value: "Off") }; Section("Build") {
+                let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "Unknown"
+                let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "Unknown"
+                LabeledContent("Version", value: "\(version) (\(build))")
+                LabeledContent("Conversation bridge", value: conversationBridgeLabel)
+                if let source = Bundle.main.object(forInfoDictionaryKey: "OpenJarvisSourceCommit") as? String {
+                    LabeledContent("Source commit") { Text(source).font(.caption.monospaced()).textSelection(.enabled) }
+                }
+            }; Section("Device diagnostics") {
                 #if DEBUG
                 NavigationLink("On-device retrieval research") { DeviceResearchView(app: model) }
+                #endif
+                #if OPENJARVIS_DIAGNOSTIC_BUILD
+                Button("Run conversation comparison") { model.startConversationComparison() }
+                    .disabled(!model.canChangeSessions)
+                if let progress = model.conversationProgress {
+                    Text(progress)
+                    Button("Cancel comparison", role: .cancel) { model.cancelConversationComparison() }
+                }
+                if !model.conversationReport.isEmpty {
+                    ShareLink(item: model.conversationReport) {
+                        Label("Share conversation comparison", systemImage: "square.and.arrow.up")
+                    }
+                }
                 #endif
                 Toggle("Include synthetic replies and context", isOn: $model.inspectSyntheticReplies).disabled(model.diagnosticsRunning); Text("Runs an isolated synthetic session. Reports include routes, tool counts and timing. Turn on reply inspection to include generated synthetic answers.").font(.footnote).foregroundStyle(.secondary); Button(model.diagnosticsRunning ? "Running diagnostics…" : "Run local inference diagnostics") { Task { await model.runDiagnostics() } }.disabled(model.diagnosticsRunning || !model.canChangeSessions); if !model.diagnosticReport.isEmpty { ShareLink(item: model.diagnosticReport) { Label("Share diagnostics report", systemImage: "square.and.arrow.up") }; Text("This records a device run only when you start it. No on-device results are assumed.").font(.caption).foregroundStyle(.secondary) } }; Section("Privacy") { Text("Each conversation has its own history, approved memories and task state. Data is stored locally and excluded from backup. Deleting a memory does not erase earlier conversation messages."); Button("Erase all local conversations and memory", role: .destructive) { confirmErase = true }.disabled(!model.canChangeSessions) } }.navigationTitle("Settings") }.tabItem { Label("Settings", systemImage: "gearshape") }
         }.tint(.cyan).safeAreaInset(edge: .top) {

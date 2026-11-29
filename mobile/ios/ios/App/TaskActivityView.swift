@@ -16,6 +16,8 @@ struct TaskActivityView: View {
         case .idle: return "No active task"
         case .running: return "Interrupted"
         case .approval: return "Awaiting approval"
+        case .responded: return "Response generated"
+        case .refused: return "Model declined"
         case .complete: return "Completed"
         case .failed: return "Failed"
         case .cancelled: return "Cancelled"

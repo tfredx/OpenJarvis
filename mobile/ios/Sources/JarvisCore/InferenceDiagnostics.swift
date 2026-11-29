@@ -24,11 +24,16 @@ public struct InferenceDiagnosticEnvironment: Codable, Sendable, Equatable {
 /// Stable categories for local diagnosis. Reports never include underlying errors.
 public enum InferenceFailure: String, Codable, Sendable, LocalizedError {
     case modelUnavailable, generation, malformedDecision, contextAssembly
+    case modelRefusal, modelGuardrail, contextLimit, rateLimited
     case rejectedDecision, unexpectedApproval, stepLimit, cancelled, emptyReply, unclassified
 
     public var errorDescription: String? {
         switch self {
         case .modelUnavailable: "Apple Intelligence is unavailable. Check Settings and model download status."
+        case .modelRefusal: "The local model declined this request."
+        case .modelGuardrail: "The local model stopped generation due to a guardrail."
+        case .contextLimit: "The local model ran out of context space."
+        case .rateLimited: "The local model is temporarily rate-limited."
         case .generation: "The local model could not generate a response."
         case .malformedDecision: "The local model did not return a valid action."
         default: "Local inference could not complete."
