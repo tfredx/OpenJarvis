@@ -27,6 +27,7 @@ struct DiagnosticChatEngine: Intelligence, ConversationalInference {
     @Published var input = ""
     @Published var inspectSyntheticReplies = false
     #if OPENJARVIS_DIAGNOSTIC_BUILD
+    var latestExecutionTrace: AgentExecutionTrace? { coordinator?.latestExecutionTrace }
     @Published private(set) var conversationReport = ""
     @Published private(set) var conversationProgress: String?
     private var comparisonTask: Task<Void, Never>?

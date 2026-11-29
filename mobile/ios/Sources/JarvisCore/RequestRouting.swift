@@ -1,7 +1,7 @@
 import Foundation
 
 public enum ExecutionRoute: String, Codable, Sendable {
-    case direct, continuation, personalMemory, nativeRead, nativeWrite, multiStep, clarification
+    case direct, continuation, personalRecall, personalMemory, nativeRead, nativeWrite, multiStep, clarification
 
     static func classify(_ input: String, hasDialogue: Bool) -> Self {
         let value = input.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -11,8 +11,9 @@ public enum ExecutionRoute: String, Codable, Sendable {
         if matches(#"^(?:please\s+)?(?:remember\b(?!\s+what\b)|save (?:this|a note|to memory)\b|update my\b)"#) {
             return .nativeWrite
         }
-        if matches(#"^(?:please\s+)?(?:search (?:my )?memor(?:y|ies)\b|(?:show|list) (?:my )?(?:saved )?(?:notes|memories)\b|do you remember\b|what (?:did I|have I) (?:save|tell you|ask you to remember)\b|what (?:is|are|was) my\b|when is my\b)"#) {
-            return .personalMemory
+        if ContextSource.requested(in: value) == .savedMemory { return .personalMemory }
+        if matches(#"^(?:(?:based on|from|using)\s+(?:this|the current)\s+(?:thread|conversation|chat),?\s+)?(?:do you remember\b|what (?:is|are|was|were) my\b|when is my\b)"#) {
+            return .personalRecall
         }
         if matches(#"^(?:time[.?!]*$|(?:what(?:'s| is) the (?:current|local) time|what time is it|tell me the (?:current|local) time)\b)"#) {
             return .nativeRead

@@ -32,6 +32,17 @@ struct TaskActivityView: View {
                     LabeledContent("Model decisions", value: String(model.snapshot.steps))
                     taskControls
                 }
+                #if OPENJARVIS_DIAGNOSTIC_BUILD
+                if !model.busy, let trace = model.latestExecutionTrace {
+                    Section("Execution trace") {
+                        LabeledContent("Route", value: trace.route.rawValue)
+                        LabeledContent("Response source", value: trace.finalProvenance ?? "Unavailable")
+                        LabeledContent("Prior dialogue supplied", value: trace.contextIncludesPriorDialogue ? "Yes" : "No")
+                        LabeledContent("Read operations", value: trace.reads.isEmpty ? "None" : trace.reads.map(\.tool).joined(separator: ", "))
+                        LabeledContent("Model calls", value: String(trace.modelCalls))
+                    }
+                }
+                #endif
                 if !latestTask.isEmpty {
                     Section("Latest task") {
                         ForEach(latestTask) { message in

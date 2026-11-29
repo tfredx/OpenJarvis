@@ -8,6 +8,7 @@ enum ConversationPrompt {
     static let instructions = """
     Answer the latest user request directly in plain text. Earlier dialogue is context.
     Prefer the user's latest corrections and distinguish their decisions from suggested options.
+    For personal or thread-specific facts, use the supplied evidence and say when the information is unavailable.
     Do not claim to have taken any external action.
     """
 

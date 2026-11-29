@@ -15,5 +15,5 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: org.openjarvis.mobileprototype.diagnostic
         INFOPLIST_KEY_CFBundleDisplayName: "Jarvis Diagnostics"
-        CURRENT_PROJECT_VERSION: 8
+        CURRENT_PROJECT_VERSION: 9
         SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) REQUIRE_RUST_BRIDGE OPENJARVIS_DIAGNOSTIC_BUILD"

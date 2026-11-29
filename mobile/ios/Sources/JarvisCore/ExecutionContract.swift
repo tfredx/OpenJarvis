@@ -23,11 +23,35 @@ struct MemoryFact {
     }
 
     static func recallKey(_ request: String) -> String? {
+        let question: String
+        if let boundary = request.range(of: "? ") {
+            let qualifier = String(request[boundary.upperBound...])
+            guard RequestToolPolicy.deniesMemory(in: qualifier) || RequestToolPolicy.deniesTools(in: qualifier)
+                    || RequestToolPolicy.deniesPriorDialogue(in: qualifier) || ContextSource.requested(in: qualifier) == .thread
+            else { return nil }
+            question = String(request[..<boundary.lowerBound])
+        } else {
+            question = request
+        }
+        let request = question.replacingOccurrences(
+            of: #"\s+from\s+(?:my\s+|the\s+)?saved\s+(?:memory|memories|notes)[.?!]*$"#, with: "",
+            options: [.regularExpression, .caseInsensitive]
+        )
         let prefix = "what is my "
         guard request.lowercased().hasPrefix(prefix), !request.dropFirst(prefix.count).contains("? ")
         else { return nil }
         let key = key(for: String(request.dropFirst(prefix.count)))
         return key.isEmpty ? nil : key
+    }
+
+    static func threadFact(_ statement: String) -> Self? {
+        var text = statement.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.hasSuffix("?") else { return nil }
+        for prefix in ["actually, ", "correction: "] where text.lowercased().hasPrefix(prefix) {
+            text = String(text.dropFirst(prefix.count))
+            break
+        }
+        return parse(text, explicitlyPersonal: true)
     }
 
     static func explicitWrite(_ request: String) -> (text: String, replaces: String?)? {
@@ -56,7 +80,7 @@ enum ExecutionObligation: String, Codable, Sendable {
         switch route {
         case .nativeWrite: self = .approvedWrite
         case .nativeRead: self = .authoritativeClock
-        case .personalMemory: self = .personalEvidence
+        case .personalRecall, .personalMemory: self = .personalEvidence
         default: self = .reply
         }
     }

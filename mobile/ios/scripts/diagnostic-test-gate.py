@@ -8,7 +8,7 @@ CASE = rf"-\[(?:JarvisCoreTests\.)?NativeMemoryEmbeddingTests {TEST}\]"
 OBSERVED_ASSERTION = (
     'XCTAssertLessThanOrEqual failed: ("1.0654124021530151") is greater than ("0.45")'
 )
-EXPECTED_TESTS = 111  # 109 portable cases and two Apple embedding cases.
+EXPECTED_TESTS = 117  # 115 portable cases and two Apple embedding cases.
 
 
 def classify(log, status):
