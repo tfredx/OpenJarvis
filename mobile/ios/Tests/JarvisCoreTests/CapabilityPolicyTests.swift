@@ -54,7 +54,7 @@ private actor PromptRecorder: Intelligence {
         catch { let s = await b.snapshot(); XCTAssertTrue(s.notes.isEmpty); XCTAssertEqual(s.status, .approval) }
         let denied = try await b.approve(false)
         XCTAssertTrue(denied.notes.isEmpty)
-        XCTAssertEqual(denied.status, .complete)
+        XCTAssertEqual(denied.status, .cancelled)
     }
     func testImplicitMemoryRetrievalHonorsReadPolicy() async throws {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)

@@ -57,5 +57,17 @@ final class NativeMemoryEmbeddingTests: XCTestCase {
         XCTAssertLessThan(germination, battery)
         XCTAssertLessThanOrEqual(germination, MemoryRetrieval.maximumSemanticDistance)
     }
+
+    func testNativeSentenceEmbeddingCharacterization() throws {
+        let matcher = OnDeviceMemorySemanticMatcher()
+        let query = "How does germination proceed?"
+        let relevant = "The sprouting process starts after hydration awakens an embryo."
+        let unrelated = "A battery stores chemical energy and converts it into electrical energy."
+        let relevantDistance = try XCTUnwrap(matcher.distance(query: query, note: relevant))
+        let unrelatedDistance = try XCTUnwrap(matcher.distance(query: query, note: unrelated))
+        XCTAssertTrue(relevantDistance.isFinite && (0...2).contains(relevantDistance))
+        XCTAssertTrue(unrelatedDistance.isFinite && (0...2).contains(unrelatedDistance))
+        XCTAssertLessThan(relevantDistance, unrelatedDistance)
+    }
 }
 #endif

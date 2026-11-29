@@ -71,22 +71,33 @@ enum MemoryRetrieval {
 }
 
 enum RequestToolPolicy {
-    private static let toolDenyPatterns = [
-        #"\b(?:do\s+not|don't|dont|never|without)\s+(?:(?:use|using|run|call|invoke)\s+)?(?:any\s+)?tools?\b"#,
-        #"\bno\s+tools?\b"#
-    ]
+    static func matches(_ request: String, _ pattern: String) -> Bool {
+        let normalized = request.replacingOccurrences(of: "’", with: "'")
+        return normalized.range(of: pattern, options: [.regularExpression, .caseInsensitive]) != nil
+    }
 
     static func deniesTools(in request: String) -> Bool {
-        let normalized = request.replacingOccurrences(of: "’", with: "'")
-        return toolDenyPatterns.contains { normalized.range(of: $0, options: [.regularExpression, .caseInsensitive]) != nil }
+        matches(request, #"\b(?:do\s+not|don't|dont|never|without)\s+(?:(?:use|using|run|call|invoke)\s+)?(?:any\s+)?tools?\b"#)
+            || matches(request, #"\bno\s+tools?\b"#)
+            || (deniesMemory(in: request)
+                && matches(request, #"\b(?:memory|memories|notes)\s+(?:and|or)\s+(?:(?:use|using|run|call|invoke)\s+)?(?:any\s+)?tools?\b"#))
     }
 
     static func deniesMemory(in request: String) -> Bool {
-        let normalized = request.replacingOccurrences(of: "’", with: "'")
-        let patterns = [
-            #"\b(?:do\s+not|don't|dont|never|without)\s+(?:(?:use|using|access|search|consult|read|rely\s+on)\s+)?(?:any\s+)?(?:tools?\s+(?:and|or)\s+)?(?:memory|memories)\b"#,
-            #"\bno\s+(?:memory|memories)\b"#
-        ]
-        return patterns.contains { normalized.range(of: $0, options: [.regularExpression, .caseInsensitive]) != nil }
+        deniesUnscopedMemory(in: request) || deniesSavedMemory(in: request)
+    }
+
+    static func deniesUnscopedMemory(in request: String) -> Bool {
+        matches(request, #"\b(?:do\s+not|don't|dont|never|without)\s+(?:(?:use|using|access|search|consult|read|rely\s+on)\s+)?(?:any\s+)?(?:tools?\s+(?:and|or)\s+)?(?:memory|memories)\b"#)
+            || matches(request, #"\bno\s+(?:memory|memories)\b"#)
+    }
+
+    static func deniesSavedMemory(in request: String) -> Bool {
+        matches(request, #"\b(?:do\s+not|don't|dont|never|without)\s+(?:(?:use|using|access(?:ing)?|search(?:ing)?|consult(?:ing)?|read(?:ing)?|rely(?:ing)?\s+on)\s+)?(?:(?:any|my|the)\s+)?(?:tools?\s+(?:and|or)\s+)?(?:saved|persistent)\s+(?:memory|memories|notes)\b"#)
+            || matches(request, #"\bno\s+(?:saved|persistent)\s+(?:memory|memories|notes)\b"#)
+    }
+
+    static func deniesPriorDialogue(in request: String) -> Bool {
+        matches(request, #"\b(?:do not|don't|dont|never|without|no|ignore)\s+(?:(?:use|using|read|include|refer to|rely on)\s+)?(?:any\s+)?(?:(?:prior|previous|earlier)\s+(?:conversation(?:\s+(?:context|history))?|context|chat(?:\s+history)?|messages|turns|dialogue)|(?:this|the current)\s+(?:thread|conversation|chat)|conversation\s+history)\b"#)
     }
 }

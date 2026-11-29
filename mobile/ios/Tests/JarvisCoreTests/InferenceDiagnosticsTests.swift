@@ -27,7 +27,7 @@ private struct SyntheticSemanticMatcher: MemorySemanticMatcher {
             Decision("reply", "Germination starts after water is absorbed."),
             Decision("reply", "A seed grows into a plant."),
             Decision("reply", "A tree grows from a seed."),
-            Decision("reply", "A battery converts chemical energy."),
+            Decision("reply", "A battery converts chemical energy into electrical energy."),
             Decision("reply", "Water starts seed germination."),
             Decision("reply", "Water starts seed germination.")
         ]
@@ -41,7 +41,7 @@ private struct SyntheticSemanticMatcher: MemorySemanticMatcher {
             }
         )
 
-        XCTAssertEqual(report.schemaVersion, 2)
+        XCTAssertEqual(report.schemaVersion, 4)
         XCTAssertEqual(report.observations.map(\.scenario), [
             "basic-generation", "no-tools-no-memory", "germination-paraphrase", "plant-from-seed",
             "related-tree-growth", "unrelated-battery", "germination-repeat-1", "germination-repeat-2"
@@ -52,6 +52,11 @@ private struct SyntheticSemanticMatcher: MemorySemanticMatcher {
         XCTAssertEqual(report.observations[2].memorySelectionMatchedExpectation, true)
         XCTAssertEqual(report.observations[5].memorySelectionMatchedExpectation, true)
         XCTAssertTrue(report.observations.allSatisfy { $0.assistantReplyCharacters > 0 })
+        XCTAssertEqual(report.observations[5].execution?.route, .direct)
+        XCTAssertEqual(report.observations[5].execution?.modelActions, ["reply"])
+        XCTAssertEqual(report.observations[5].execution?.reads, [])
+        XCTAssertEqual(report.observations[5].expectedConceptPresent, true)
+        XCTAssertEqual(report.observations[7].identicalToEarlierAssistantReply, "germination-repeat-1")
 
         XCTAssertTrue(report.observations.allSatisfy { $0.failure == nil })
         XCTAssertEqual(report.observations[5].direct?.failure, .generation)

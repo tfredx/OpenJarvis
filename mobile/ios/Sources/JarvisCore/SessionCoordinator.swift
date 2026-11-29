@@ -9,6 +9,7 @@ import Foundation
     private var agent: Agent?
     private var generation = UUID()
     public private(set) var snapshot = Snapshot()
+    public private(set) var latestExecutionTrace: AgentExecutionTrace?
     public private(set) var busy = false
     public var isReady: Bool { agent != nil }
     public var sessions: [SessionSummary] { repository.sessions }
@@ -74,9 +75,11 @@ import Foundation
         let persisted = try readActive()
         let next = try Agent(engine: engine, file: url, bridge: bridge, authorization: authorization)
         snapshot = persisted; agent = next; generation = UUID()
+        latestExecutionTrace = nil
     }
     private func invalidate() {
         agent = nil; snapshot = Snapshot(); generation = UUID()
+        latestExecutionTrace = nil
     }
     private func verifyPersisted(_ expected: Snapshot) throws {
         do {
@@ -116,6 +119,7 @@ import Foundation
         do { result = .success(try await operation(writer)) }
         catch { result = .failure(error) }
         let actual = await writer.snapshot()
+        let executionTrace = await writer.executionTrace()
         guard generation == token, repository.activeID == id else {
             invalidate(); throw SessionError.recoveryRequired
         }
@@ -123,6 +127,7 @@ import Foundation
         // Refuse further operations unless the durable snapshot agrees.
         try verifyPersisted(actual)
         snapshot = actual
+        latestExecutionTrace = executionTrace
         _ = try result.get()
     }
 }

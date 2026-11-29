@@ -137,7 +137,8 @@ private struct RestrictedContractAuthorization: ToolAuthorization, Sendable {
 
         let result = try await concrete.run(input: "What time is it?", context: context)
 
-        XCTAssertEqual(result.content, "Here is the local time.")
+        XCTAssertTrue(result.content.hasPrefix("The local time is "))
+        XCTAssertNotNil(ISO8601DateFormatter().date(from: result.toolResults.first?.content ?? ""))
         XCTAssertEqual(result.turns, 2)
         XCTAssertEqual(result.toolResults.map(\.toolName), ["current_time"])
         XCTAssertTrue(result.toolResults[0].success)
@@ -161,7 +162,8 @@ private struct RestrictedContractAuthorization: ToolAuthorization, Sendable {
         await script.finish()
 
         let result = try await active.value
-        XCTAssertEqual(result.content, "Time obtained")
+        XCTAssertTrue(result.content.hasPrefix("The local time is "))
+        XCTAssertNotNil(ISO8601DateFormatter().date(from: result.toolResults.first?.content ?? ""))
         XCTAssertEqual(result.toolResults.map(\.toolName), ["current_time"])
         let snapshot = await agent.snapshot()
         XCTAssertEqual(snapshot.messages.filter { $0.role == "user" }.map(\.text), ["What time is it?"])

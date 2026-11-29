@@ -73,3 +73,11 @@ Refreshed against `0f0368360fd208178cd436a3e94fe50ee6c2a2fe` after PR #33 integr
 Distinguishes absent paths from dangling symlinks in the migration scratch directory and rejects invalid journal records during cleanup. Tests verify retention of dangling journal and recorded-stage links. Depends on existing shadow migration only and adds no storage activation. Local whitespace and shell fixtures passed. Swift and native CI pending.
 
 Refreshed against `7be6163feec04c9596653e405cc58b2a875eec7c` after PR #30 integration. Required CI pending.
+
+## PR #39 conversational contracts increment
+
+The diagnostic branch now keeps bounded active-thread dialogue for direct turns and enforces approval and evidence contracts for explicit memory and clock requests. The feature record contains the owner observations, baseline Saturn replay, build 7 signing and offline acceptance batch. The original embedding regression still gates ordinary native validation. The local diagnostic lane requires the existing explicit owner exception. See [conversation and execution contracts](docs/validation/conversation-execution-contracts.md).
+
+## PR #39 context-source correction
+
+Build 8 owner observations confirm substantive battery answers, the corrected Horizon crew size within the running thread, creative continuation and device-clock reads. After restart, a compound possessive question returned a saved-memory miss while subsequent same-thread questions succeeded. The original request trace was unavailable. A portable replay reproduced the exact failure on the build 8 source. Build 9 separates ordinary personal recall from explicit saved-memory retrieval and exposes compact source/operation trace fields in the diagnostic Activity view. See [context-source validation](docs/validation/context-source-resolution.md) for the privacy semantics, tests and offline acceptance. This increment leaves PR #39 draft and the existing release and embedding gates in force.

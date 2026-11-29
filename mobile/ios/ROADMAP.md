@@ -74,3 +74,7 @@ Refreshed against `0f0368360fd208178cd436a3e94fe50ee6c2a2fe` after PR #33 integr
 Distinguishes absent paths from dangling symlinks in the migration scratch directory and rejects invalid journal records during cleanup. Tests verify retention of dangling journal and recorded-stage links. Depends on existing shadow migration only and adds no storage activation. Local whitespace and shell fixtures passed. Swift and native CI pending.
 
 Refreshed against `7be6163feec04c9596653e405cc58b2a875eec7c` after PR #30 integration. Required CI pending.
+
+## Standalone conversation acceptance
+
+PR #39 prioritizes coherent active-thread context and honest completion of explicit memory and clock requests. Require signed offline confirmation of the Atlas thread, Saturn approval/correction/deletion and battery topic switching before promoting the diagnostic branch. Guided intent comparison, long-history optimization and broader tool execution remain separate milestones. See [the acceptance batch](docs/validation/conversation-execution-contracts.md).

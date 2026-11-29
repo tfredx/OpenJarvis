@@ -52,7 +52,7 @@ private struct FixedMemoryDistance: MemorySemanticMatcher {
     }
     func testRepeatedDeniedWriteIsBlocked() async throws {
         let a = try Agent(engine: Scripted([.init("save_memory", "secret"), .init("save_memory", "secret"), .init("reply", "No write")]), file: path())
-        _ = try await a.start("Remember this"); let s = try await a.approve(false); XCTAssertTrue(s.notes.isEmpty); XCTAssertEqual(s.status, .complete)
+        _ = try await a.start("Remember this"); let s = try await a.approve(false); XCTAssertTrue(s.notes.isEmpty); XCTAssertEqual(s.status, .cancelled)
     }
     func testResumeFromCheckpoint() async throws {
         let f = path(); try FileManager.default.createDirectory(at: f.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -103,7 +103,8 @@ private struct FixedMemoryDistance: MemorySemanticMatcher {
         let prompts = await engine.recordedPrompts()
         XCTAssertFalse(prompts[0].contains("Old conversation memory marker"))
         XCTAssertFalse(prompts[1].contains("Old conversation memory marker"))
-        XCTAssertTrue(prompts[1].contains("\"role\":\"tool\""))
+        XCTAssertTrue(prompts[1].contains("\"tool\":\"current_time\""))
+        XCTAssertFalse(prompts[1].contains("\"role\":\"tool\""))
     }
     func testOlderSnapshotDecodesWithoutPerTaskPolicies() throws {
         let old = Data(#"{"messages":[],"notes":[],"status":"idle","pending":null,"steps":0}"#.utf8)
